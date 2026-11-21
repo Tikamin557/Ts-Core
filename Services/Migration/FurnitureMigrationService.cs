@@ -32,8 +32,18 @@ namespace Ts_Core.Services.Migration
             HashSet<string> furnitureIds = DataLoader.Furniture(Game1.content).Keys.ToHashSet(StringComparer.Ordinal);
             int migrated = 0;
 
+            // 建物内部はGame1.locationsに直接含まれない場合があるため、
+            // 各ロケーションの建物内部も再帰的に確認します。
+            // 同じ場所を複数回処理しないように探索済みの場所を記録します。
+            HashSet<GameLocation> visitedLocations = new();
             foreach (GameLocation location in Game1.locations)
+                MigrateLocation(location);
+
+            void MigrateLocation(GameLocation location)
             {
+                if (!visitedLocations.Add(location))
+                    return;
+
                 for (int i = 0; i < location.furniture.Count; i++)
                 {
                     Furniture oldFurniture = location.furniture[i];
@@ -58,6 +68,15 @@ namespace Ts_Core.Services.Migration
                         migrated += MigrateItems(chest.Items, byOldId, furnitureIds, monitor);
                 }
 
+                // 納屋・キャビンなどの建物内部も同じ移行処理の対象にします。
+                if (location.buildings != null)
+                {
+                    foreach (var building in location.buildings)
+                    {
+                        if (building.indoors.Value is GameLocation indoors)
+                            MigrateLocation(indoors);
+                    }
+                }
             }
 
             // ジュニモの箱は全設置場所で共通のグローバル収納を使用します。
