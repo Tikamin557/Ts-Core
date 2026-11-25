@@ -827,6 +827,22 @@ namespace Ts_Core.Services.GenericModConfigMenuRelated
                 tooltip: () => helper.Translation.Get("config.QuickTrashKey.description"),
                 fieldId: "QuickTrashKey");
 
+            api.AddKeybindList(
+                manifest,
+                getValue: () => getConfig().TextureVariantsModifierKey,
+                setValue: value => getConfig().TextureVariantsModifierKey = value,
+                name: () => helper.Translation.Get("config.TextureVariantsModifierKey.name"),
+                tooltip: () => helper.Translation.Get("config.TextureVariantsModifierKey.description"),
+                fieldId: "TextureVariantsModifierKey");
+
+            api.AddKeybindList(
+                manifest,
+                getValue: () => getConfig().VariantsResetModifierKey,
+                setValue: value => getConfig().VariantsResetModifierKey = value,
+                name: () => helper.Translation.Get("config.VariantsResetModifierKey.name"),
+                tooltip: () => helper.Translation.Get("config.VariantsResetModifierKey.description"),
+                fieldId: "VariantsResetModifierKey");
+
             //----------------------------------------
             // PSR配偶者部屋設定
             //----------------------------------------

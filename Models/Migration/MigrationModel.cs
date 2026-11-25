@@ -19,5 +19,11 @@
         /// 移行先となる新IDです。
         /// </summary>
         public string NewId { get; set; } = "";
+
+        /// <summary>水槽の中身が空であることを確認できた場合だけ移行します。</summary>
+        public bool EmptyFishTankOnly { get; set; }
+
+        /// <summary>水槽内の魚や装飾品を維持したまま移行することを許可します。</summary>
+        public bool PreserveFishTankContents { get; set; }
     }
 }

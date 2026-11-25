@@ -1,5 +1,6 @@
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 using xTile;
 
@@ -11,9 +12,32 @@ namespace Ts_Core.Services.MapRelated.TsCoreDecoratableCellar
     /// </summary>
     internal static class TsCoreDecoratableCellarMapReload
     {
-        private static GameLocation? observedLocation;
-        private static Map? observedMap;
-        private static int pendingTicks;
+        private sealed class ObservationState
+        {
+            public GameLocation? ObservedLocation;
+            public Map? ObservedMap;
+            public int PendingTicks;
+            public bool RestoreAfterLoad;
+        }
+
+        private static readonly PerScreen<ObservationState> States =
+            new(() => new ObservationState());
+
+        /// <summary>
+        /// セーブロード直後の現在地に対する復元を予約します。
+        /// </summary>
+        internal static void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
+        {
+            States.Value = new ObservationState { RestoreAfterLoad = true };
+        }
+
+        /// <summary>
+        /// タイトルへ戻った際に画面ごとの監視状態を初期化します。
+        /// </summary>
+        internal static void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+        {
+            States.Value = new ObservationState();
+        }
 
         //----------------------------------------
         // Map Asset Reload
@@ -37,7 +61,7 @@ namespace Ts_Core.Services.MapRelated.TsCoreDecoratableCellar
             if (e.NameWithoutLocale.IsEquivalentTo("Maps/Cellar")
                 || (!string.IsNullOrEmpty(mapPath) && e.NameWithoutLocale.IsEquivalentTo(mapPath)))
             {
-                pendingTicks = 2;
+                States.Value.PendingTicks = 2;
             }
         }
 
@@ -51,36 +75,43 @@ namespace Ts_Core.Services.MapRelated.TsCoreDecoratableCellar
         /// </summary>
         internal static void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
-            if (!Context.IsWorldReady || !TsCoreDecoratableCellarService.IsEnabled(Game1.currentLocation))
-            {
-                observedLocation = null;
-                observedMap = null;
-                pendingTicks = 0;
+            if (!Context.IsWorldReady || Game1.currentLocation?.Map == null)
                 return;
-            }
 
+            ObservationState state = States.Value;
             GameLocation location = Game1.currentLocation;
             Map? currentMap = location.Map;
 
-            if (!ReferenceEquals(location, observedLocation))
+            if (!TsCoreDecoratableCellarService.IsEnabled(location))
             {
-                observedLocation = location;
-                observedMap = currentMap;
-                pendingTicks = 0;
+                state.ObservedLocation = null;
+                state.ObservedMap = null;
+                state.PendingTicks = 0;
+                state.RestoreAfterLoad = false;
                 return;
             }
 
-            if (!ReferenceEquals(currentMap, observedMap))
+            if (!ReferenceEquals(location, state.ObservedLocation))
             {
-                observedMap = currentMap;
-                pendingTicks = 2;
+                state.ObservedLocation = location;
+                state.ObservedMap = currentMap;
+                // ロード直後のみ復元を予約し、通常のワープ時は従来の復元処理に任せます。
+                state.PendingTicks = state.RestoreAfterLoad ? 2 : 0;
+                state.RestoreAfterLoad = false;
+                return;
             }
 
-            if (pendingTicks <= 0)
+            if (!ReferenceEquals(currentMap, state.ObservedMap))
+            {
+                state.ObservedMap = currentMap;
+                state.PendingTicks = 2;
+            }
+
+            if (state.PendingTicks <= 0)
                 return;
 
-            pendingTicks--;
-            if (pendingTicks == 0)
+            state.PendingTicks--;
+            if (state.PendingTicks == 0)
                 TsCoreDecoratableCellarRestore.RestoreSavedWallpaper(location);
         }
     }

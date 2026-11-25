@@ -31,6 +31,15 @@ namespace Ts_Core.Models
         public KeybindList QuickTrashKey { get; set; } =
             new KeybindList(StardewModdingAPI.SButton.Tab);
 
+        /// <summary>家具の追加テクスチャを切り替える際の修飾キーです。</summary>
+        public KeybindList TextureVariantsModifierKey { get; set; } =
+            new KeybindList(new Keybind(StardewModdingAPI.SButton.LeftShift), new Keybind(StardewModdingAPI.SButton.RightShift));
+
+        /// <summary>家具の表示バリエーションを初期状態に戻すキーです。</summary>
+        public KeybindList VariantsResetModifierKey { get; set; } =
+            new KeybindList(new Keybind(StardewModdingAPI.SButton.LeftShift, StardewModdingAPI.SButton.Space),
+                new Keybind(StardewModdingAPI.SButton.RightShift, StardewModdingAPI.SButton.Space));
+
         //----------------------------------------
         // ショートカットパネル
         //----------------------------------------

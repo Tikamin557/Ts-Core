@@ -75,8 +75,8 @@ T's Core currently provides the following systems.
 | Custom Recipe Pages | Dedicated crafting/cooking recipe pages through `TsCore/CustomRecipePages`, with Better Crafting support. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
 | Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and other optional behavior. |
-| Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV screen areas, rotation variants, descriptions, and tile interactions. |
-| Migration System | Migrates Building Type IDs and Furniture Item IDs stored in existing saves. |
+| Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV and fish tank features, rotation and texture variants, previews, menu labels, descriptions, and tile interactions. |
+| Migration System | Migrates Building Type IDs and Furniture Item IDs, including fish tanks with contents. |
 | Notification System | Provides customizable on-screen notifications and Notification Themes. |
 | Content Patcher Integration | Provides additional Content Patcher development and configuration features. |
 | Position Picker | Lets Content Packs add GMCM buttons for selecting X/Y coordinates directly on a map. |
@@ -246,3 +246,9 @@ See [Map Properties](ModderGuide_MapProperties.md) for details.
 - Shortcut Panel: disabled by default on new installations
 
 See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGuide_ShortcutPanel.md) for details.
+
+## What changed in v2.1.0
+
+- [Custom Furniture](ModderGuide_CustomFurniture.md): fish tanks, texture variants, notifications, preview textures, FitInMenu, MenuLabel, reset controls, and wider descriptions.
+- [Migration System](ModderGuide_MigrationSystem.md): comma-separated old IDs and fish tank migration with contents.
+- Fixed furniture variant copying, Better Crafting recipe page buttons within the game menu, and wallpaper/flooring restoration when loading directly inside a decoratable greenhouse or cellar.

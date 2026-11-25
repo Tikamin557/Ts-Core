@@ -240,7 +240,9 @@ namespace Ts_Core.Services.Migration
                         {
                             Type = migration.Type,
                             OldId = trimmedOldId,
-                            NewId = migration.NewId
+                            NewId = migration.NewId,
+                            EmptyFishTankOnly = migration.EmptyFishTankOnly,
+                            PreserveFishTankContents = migration.PreserveFishTankContents
                         }));
                 }
             }

@@ -40,7 +40,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Additional Tile Actions and Game State Queries for custom gameplay behavior and conditions
 - Dialogue System for creating data-driven dialogues with conditions, responses, actions, and dialogue chaining
 - Migration System for updating Building Type IDs and Furniture Item IDs stored in existing save data
-- Custom Furniture (`TsCore/CustomFurniture`) with TV screen positioning, fit modes, rotation variants, descriptions, and per-tile interactions
+- Custom Furniture (`TsCore/CustomFurniture`) with TV and fish tank customization, rotation and texture variants, previews, menu labels, descriptions, and per-tile interactions
 - Quick Trash (default: Tab) to discard cursor-held items from the normal inventory menu
 - Customizable Notification System and Notification Themes
 - `tsCoreChangeMapTile` event command for temporary tile changes (including animated tiles), with automatic restoration after the event
@@ -95,8 +95,8 @@ The Modder Guide covers:
 - Custom Recipe Pages
 - Ingredient-Free Recipes
 - Dialogue System
-- [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TV screen and rotation variants
-- [Migration System](docs/ModderGuide_MigrationSystem.md), including furniture ID migration
+- [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TVs, fish tanks, and appearance variants
+- [Migration System](docs/ModderGuide_MigrationSystem.md), including furniture and fish tank migration with contents
 - Notification System and custom Notification Themes
 - Content Patcher Integration and Tokens, including `ModConfig`
 - Position Picker for visual coordinate selection from Content Pack GMCM settings
@@ -112,6 +112,8 @@ T's Core provides custom Data Assets which allow Content Patcher packs to regist
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.0: Expanded [Custom Furniture](docs/ModderGuide_CustomFurniture.md) with fish tanks, independent texture variants, notifications, preview textures, menu icon fitting, labels, and configurable reset controls. [Migration System](docs/ModderGuide_MigrationSystem.md) supports multiple old IDs and fish tank contents.
 
 New in v2.0.7: [Custom Furniture](docs/ModderGuide_CustomFurniture.md), furniture ID migration through [Migration System](docs/ModderGuide_MigrationSystem.md), and Quick Trash (Tab by default, configurable in GMCM; available only in the normal inventory menu).
 

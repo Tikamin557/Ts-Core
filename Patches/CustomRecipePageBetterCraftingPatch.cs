@@ -145,7 +145,12 @@ namespace Ts_Core.Patches
 
         private static void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
         {
-            if (Game1.activeClickableMenu is IClickableMenu page &&
+            // ゲームメニュー内のクラフトタブと、単独で開いたBetter Craftingの両方に対応します。
+            IClickableMenu? page = Game1.activeClickableMenu;
+            if (page is GameMenu gameMenu)
+                page = gameMenu.GetCurrentPage();
+
+            if (page != null &&
                 page.GetType().FullName == "Leclair.Stardew.BetterCrafting.Menus.BetterCraftingPage")
                 DrawPostfix(page, e.SpriteBatch);
         }

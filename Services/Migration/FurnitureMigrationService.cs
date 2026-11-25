@@ -1,7 +1,8 @@
-using StardewModdingAPI;
+﻿using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Locations;
 using StardewValley.Objects;
+using System.Reflection;
 using Ts_Core.Models.Migration;
 
 namespace Ts_Core.Services.Migration
@@ -112,6 +113,30 @@ namespace Ts_Core.Services.Migration
         }
 
         /// <summary>
+        /// 水槽の保存アイテム一覧を取得します。内容を確実に読み取れない場合は移行しません。
+        /// </summary>
+        private static bool TryGetFishTankItems(Furniture furniture, IMonitor monitor, out IList<Item>? items)
+        {
+            items = null;
+            if (furniture is not FishTankFurniture)
+            {
+                monitor.Log($"Furniture Migration skipped '{furniture.ItemId}': source is not a fish tank.", LogLevel.Warn);
+                return false;
+            }
+
+            FieldInfo? field = typeof(FishTankFurniture).GetField("heldItems", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            PropertyInfo? property = typeof(FishTankFurniture).GetProperty("heldItems", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            object? contents = field?.GetValue(furniture) ?? property?.GetValue(furniture);
+            if (contents is not IList<Item> list)
+            {
+                monitor.Log($"Furniture Migration skipped '{furniture.ItemId}': fish tank contents could not be safely accessed.", LogLevel.Warn);
+                return false;
+            }
+            items = list;
+            return true;
+        }
+
+        /// <summary>
         /// 新しい家具の生成と状態の引き継ぎに成功した場合だけ置き換えを許可します。
         /// </summary>
         private static bool TryMigrate(Furniture oldFurniture, Dictionary<string, MigrationModel> byOldId,
@@ -121,6 +146,20 @@ namespace Ts_Core.Services.Migration
             replacement = null;
             if (!byOldId.TryGetValue(oldFurniture.ItemId, out MigrationModel? migration))
                 return false;
+            // 水槽の中身を移行する場合は明示的な設定が必要です。
+            // EmptyFishTankOnlyと同時指定された場合は、空限定を優先します。
+            bool allowFishTank = migration.EmptyFishTankOnly || migration.PreserveFishTankContents;
+            IList<Item>? sourceTankItems = null;
+            if (allowFishTank)
+            {
+                if (!TryGetFishTankItems(oldFurniture, monitor, out sourceTankItems))
+                    return false;
+                if (migration.EmptyFishTankOnly && sourceTankItems!.Any(item => item != null))
+                {
+                    monitor.Log($"Furniture Migration skipped '{migration.OldId}': fish tank is not empty.", LogLevel.Info);
+                    return false;
+                }
+            }
             if (!furnitureIds.Contains(migration.NewId))
             {
                 monitor.Log($"Furniture Migration target '{migration.NewId}' was not found in Data/Furniture.", LogLevel.Warn);
@@ -129,14 +168,21 @@ namespace Ts_Core.Services.Migration
             try
             {
                 Furniture candidate = Furniture.GetFurnitureInstance(migration.NewId, oldFurniture.TileLocation);
+                if (allowFishTank && candidate is not FishTankFurniture)
+                {
+                    monitor.Log($"Furniture Migration skipped '{migration.OldId}': target is not a fish tank.", LogLevel.Warn);
+                    return false;
+                }
                 if (candidate == null || (candidate.GetType() != oldFurniture.GetType() &&
                     oldFurniture.GetType() != typeof(Furniture)))
                 {
                     monitor.Log($"Furniture Migration skipped '{migration.OldId}': incompatible furniture class.", LogLevel.Warn);
                     return false;
                 }
-                // 収納家具は専用の保存状態を持つため、内容を移せる実装ができるまで対象外とします。
-                if (oldFurniture is StorageFurniture)
+                // 収納家具は原則移行しません。ただし空と検証済みの水槽同士に限り、
+                // 専用の保存内容を引き継ぐ必要がないため移行を許可します。
+                if (oldFurniture is StorageFurniture &&
+                    !(allowFishTank && oldFurniture is FishTankFurniture && candidate is FishTankFurniture))
                 {
                     monitor.Log($"Furniture Migration skipped '{migration.OldId}': storage furniture is not supported.", LogLevel.Warn);
                     return false;
@@ -164,6 +210,23 @@ namespace Ts_Core.Services.Migration
 
                     // 空のダミーChestは新家具に引き継ぎません。
                     // 移行先のheldObjectはnullのままにし、エラーアイテムの描画を防ぎます。
+                }
+
+                // 魚・装飾品は元のItemインスタンスを移行先の保存一覧へ移します。
+                // 元の一覧は変更せず、置き換えが成功した時点で旧家具を破棄します。
+                if (allowFishTank)
+                {
+                    if (!TryGetFishTankItems(candidate, monitor, out IList<Item>? targetTankItems) ||
+                        targetTankItems!.Count != 0)
+                    {
+                        monitor.Log($"Furniture Migration skipped '{migration.OldId}': target fish tank contents are not empty or accessible.", LogLevel.Warn);
+                        return false;
+                    }
+                    if (migration.PreserveFishTankContents && !migration.EmptyFishTankOnly)
+                    {
+                        foreach (Item item in sourceTankItems!)
+                            targetTankItems.Add(item);
+                    }
                 }
 
                 // currentRotationだけを変更すると、描画・当たり判定が更新されません。

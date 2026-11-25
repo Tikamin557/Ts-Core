@@ -606,11 +606,32 @@ T's Core 2.0.7 adds `Type: "Furniture"` to `TsCore/Migrations`. This replaces ma
 }
 ```
 
-`OldId` must match the saved furniture's **Item ID**, and `NewId` must exist in `Data/Furniture`. Each entry maps one old ID to one new ID; define separate entries for additional old IDs. The migration runs when a save is loaded, on the **host** in multiplayer.
+`OldId` must match the saved furniture's **Item ID**, and `NewId` must exist in `Data/Furniture`. Multiple old IDs can map to one new ID using a comma-separated `OldId` string. The migration runs when a save is loaded, on the **host** in multiplayer.
 
 Supported locations include placed furniture in game locations, player inventories, regular chests, farmhouse and island farmhouse refrigerators, and Junimo Chest shared storage.
 
-To avoid data loss, a migration is **skipped** if the target ID is missing, the furniture class is incompatible, the target cannot represent the original rotation, or stored contents cannot be safely preserved. `StorageFurniture` is not supported. A special case permits an empty, unmodified dummy chest (`(O)-1`) held by the same furniture class; the dummy chest is not carried to the replacement. The system preserves compatible rotation and furniture `modData`, but does **not** guarantee transfer of arbitrary contents held on furniture. Back up saves and test the migration before release.
+To avoid data loss, a migration is **skipped** if the target ID is missing, the furniture class is incompatible, the target cannot represent the original rotation, or stored contents cannot be safely preserved. `StorageFurniture` is not supported except for explicitly enabled fish tank migrations (see below). A special case permits an empty, unmodified dummy chest (`(O)-1`) held by the same furniture class; the dummy chest is not carried to the replacement. The system preserves compatible rotation and furniture `modData`, but does **not** guarantee transfer of arbitrary contents held on furniture. Back up saves and test the migration before release.
+
+### Multiple old IDs and fish tank migration (v2.1.0)
+
+`OldId` accepts comma-separated exact IDs for both Building and Furniture migrations; surrounding whitespace is trimmed and empty entries ignored. Avoid duplicate Type/OldId combinations after splitting.
+
+For fish tanks, both source and target must be compatible fish tank instances. Both flags default to false (no tank migration). `EmptyFishTankOnly: true` permits only verified empty tanks. `PreserveFishTankContents: true` permits empty or filled tanks and transfers the stored fish and decorations. If both flags are true, empty-only takes priority. The target must have an accessible empty contents list. Existing safety checks still apply. Ensure the target fish area and capacity suit the contents; do not assume old IDs automatically select corresponding appearance variants.
+
+```json
+{
+  "Action": "EditData",
+  "Target": "TsCore/Migrations",
+  "Entries": {
+    "YourModId_TankMigration": {
+      "Type": "Furniture",
+      "OldId": "YourModId_OldTankA, YourModId_OldTankB",
+      "NewId": "YourModId_NewTank",
+      "PreserveFishTankContents": true
+    }
+  }
+}
+```
 
 See also [Custom Furniture](ModderGuide_CustomFurniture.md).
 

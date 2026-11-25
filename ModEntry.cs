@@ -653,6 +653,9 @@ namespace Ts_Core
             helper.Events.GameLoop.SaveLoaded
                 += OnSaveLoaded;
 
+            helper.Events.GameLoop.SaveLoaded
+                += TsCoreDecoratableCellarMapReload.OnSaveLoaded;
+
             // BigCraftable Extension - Sleep継続寝床保存
             helper.Events.GameLoop.Saving
                 += OnSaving;
@@ -668,6 +671,9 @@ namespace Ts_Core
             // BigCraftable Extension - 状態クリア
             helper.Events.GameLoop.ReturnedToTitle
                 += OnReturnedToTitle;
+
+            helper.Events.GameLoop.ReturnedToTitle
+                += TsCoreDecoratableCellarMapReload.OnReturnedToTitle;
 
             //----------------------------------------
             // Player

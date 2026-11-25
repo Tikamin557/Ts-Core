@@ -89,7 +89,9 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Dialogue System                            条件、選択肢、Action、Dialogueの連結などの任意機能に対応した、データ駆動型のカスタムDialogueを追加します。
 
-  Migration System                           既存のセーブデータに保存されているIDを移行するための機能を提供します。
+  Custom Furniture                           TV・水槽、外観・テクスチャ切り替え、プレビュー、メニューラベルなど。
+
+  Migration System                           既存セーブのID移行（水槽の内容物引き継ぎにも対応）。
 
   Notification System                        カスタマイズ可能な画面上のNotificationとNotification Themeを提供します。
 
@@ -303,3 +305,9 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [Migration System](ModderGuide_MigrationSystem.md#furniture-migration-v207)：既存セーブ内の家具Item IDの移行に対応しました。
 - Quick Trash：通常のインベントリ画面でカーソルに持っているアイテムをキー操作でゴミ箱に捨てられます。初期キーはTabで、GMCMから変更できます。チェスト等の画面では使用できません。
 - マルチプレイ時のBigCraftable睡眠状態の保存・読み込みでゲスト側に発生していたエラーを修正しました。
+
+## v2.1.0 の追加・変更点
+
+- [Custom Furniture](ModderGuide_CustomFurniture.md)：水槽、テクスチャ切り替え、通知、プレビュー画像、FitInMenu、MenuLabel、初期化操作、説明文幅の拡張。
+- [Migration System](ModderGuide_MigrationSystem.md)：複数旧IDの指定、水槽の内容物を保持した移行。
+- Better Craftingのゲームメニュー内のレシピページボタン、家具複製時のバリエーション、温室・地下室内からロードした際の壁紙・床材復元を修正。

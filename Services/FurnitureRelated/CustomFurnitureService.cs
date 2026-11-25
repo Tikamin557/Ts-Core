@@ -3,12 +3,15 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Netcode;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Menus;
 using StardewValley.Objects;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Ts_Core.Models.ContentPatcherRelated;
 using Ts_Core.Services.ContentPatcherRelated;
+using Ts_Core.Services.Migration;
 
 namespace Ts_Core.Services.FurnitureRelated
 {
@@ -24,8 +27,25 @@ namespace Ts_Core.Services.FurnitureRelated
         private static readonly HashSet<string> warnings = new(StringComparer.Ordinal);
         private static bool drawPatched;
         private static bool initialized;
+        private static string? variantNotificationText;
+        private static int variantNotificationTicks;
+        private const int VariantNotificationDuration = 120;
         private const string RotationVariantKey = "Tikamin557.TsCore/RotationVariant";
+        private const string TextureVariantKey = "Tikamin557.TsCore/TextureVariant";
+        // 家具の複製中に呼ばれる内部回転と、プレイヤーの回転操作を区別します。
+        [ThreadStatic]
+        private static Furniture? copyingFurniture;
+        [ThreadStatic]
+        private static Furniture? placementPreviewFurniture;
         private static readonly ConditionalWeakTable<Furniture, DrawState> drawStates = new();
+        private static readonly ConditionalWeakTable<FishTankFurniture, TankDrawState> tankDrawStates = new();
+
+        /// <summary>水槽描画中のバニラ家具画像を抑制し、描画後に参照領域を復元します。</summary>
+        private sealed class TankDrawState
+        {
+            internal bool Active;
+            internal Rectangle? OriginalRect;
+        }
 
         /// <summary>TV.drawからFurniture.drawが呼ばれる場合の二重オフセットを防ぎます。</summary>
         private sealed class DrawState
@@ -50,14 +70,15 @@ namespace Ts_Core.Services.FurnitureRelated
                     warnings.Clear();
                 }
             };
-            helper.Events.GameLoop.ReturnedToTitle += (_, _) => { definitions = null; warnings.Clear(); };
+            helper.Events.GameLoop.ReturnedToTitle += (_, _) => { definitions = null; warnings.Clear(); variantNotificationText = null; variantNotificationTicks = 0; };
+            helper.Events.Input.ButtonsChanged += OnVariantsResetPressed;
+            helper.Events.GameLoop.UpdateTicked += OnVariantNotificationTicked;
+            helper.Events.Display.RenderedHud += OnVariantNotificationRendered;
 
             try
             {
                 harmony.Patch(AccessTools.Method(typeof(TV), nameof(TV.draw), new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) }),
                     transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceScreenDrawCalls)));
-                if (!drawPatched)
-                    return;
                 harmony.Patch(AccessTools.Method(typeof(Furniture), nameof(Furniture.GetFurnitureInstance)),
                     postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterCreateFurniture)) { priority = Priority.Last });
                 // 家具の説明文を定義から上書きします。未指定の家具はバニラのままです。
@@ -92,6 +113,14 @@ namespace Ts_Core.Services.FurnitureRelated
                     new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) });
                 if (furnitureDraw != null)
                     harmony.Patch(furnitureDraw, transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceHeldObjectCenter)));
+                // バニラの複製処理が内部でrotateを呼ぶ間は、Variantを変更しません。
+                var copyMethod = AccessTools.DeclaredMethod(typeof(Furniture), "GetOneCopyFrom", new[] { typeof(Item) });
+                if (copyMethod != null)
+                    harmony.Patch(copyMethod,
+                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeCopyFurniture)),
+                        finalizer: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterCopyFurniture)));
+                else
+                    monitor.Log("CustomFurniture: Furniture.GetOneCopyFrom was not found; variant copy protection is unavailable.", LogLevel.Warn);
                 // バニラの回転処理を実行せず、表示バリエーションのみを切り替えます。
                 harmony.Patch(AccessTools.Method(typeof(Furniture), nameof(Furniture.rotate)),
                     prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeRotate)));
@@ -108,6 +137,68 @@ namespace Ts_Core.Services.FurnitureRelated
                     new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) }),
                     prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeDraw)),
                     postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterDraw)));
+                // 設置済み家具と設置プレビューの基本画像だけを切り替えます。
+                // インベントリは明示的なプレビュー画像がある場合だけ変更します。
+                // ParsedItemData.GetTexture の最初の呼び出しだけを対象にし、保持アイテム等の画像は変更しません。
+                foreach (var method in new[]
+                {
+                    AccessTools.Method(typeof(Furniture), nameof(Furniture.draw),
+                        new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) }),
+                    AccessTools.Method(typeof(Furniture), nameof(Furniture.drawAtNonTileSpot))
+                })
+                {
+                    if (method != null)
+                        harmony.Patch(method, transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceFurnitureTextureLoad)));
+                }
+                var menuDraw = AccessTools.Method(typeof(Furniture), nameof(Furniture.drawInMenu),
+                    new[] { typeof(SpriteBatch), typeof(Vector2), typeof(float), typeof(float), typeof(float),
+                        typeof(StackDrawType), typeof(Color), typeof(bool) });
+                if (menuDraw != null)
+                    harmony.Patch(menuDraw,
+                        transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceMenuTextureLoad)),
+                        postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterMenuDraw)));
+                var placementDraw = AccessTools.Method(typeof(StardewValley.Object), nameof(StardewValley.Object.drawPlacementBounds),
+                    new[] { typeof(SpriteBatch), typeof(GameLocation) });
+                if (placementDraw != null)
+                    harmony.Patch(placementDraw,
+                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforePlacementPreview)),
+                        finalizer: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterPlacementPreview)));
+                // バニラ水槽の魚・装飾品の描画位置だけを変更します。TV描画パッチとは独立です。
+                var tankBounds = AccessTools.Method(typeof(FishTankFurniture), nameof(FishTankFurniture.GetTankBounds));
+                if (tankBounds != null)
+                    harmony.Patch(tankBounds,
+                        postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterGetTankBounds)));
+                else
+                    monitor.Log("CustomFurniture: FishTankFurniture.GetTankBounds was not found; FishArea is unavailable.", LogLevel.Warn);
+                // 水槽の魚・装飾品の描画はバニラに任せ、ガラスと家具画像だけを独自の上下2レイヤーにします。
+                var fishTankDraw = AccessTools.Method(typeof(FishTankFurniture), nameof(FishTankFurniture.draw),
+                    new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) });
+                if (fishTankDraw != null)
+                {
+                    harmony.Patch(fishTankDraw,
+                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeTankDraw)),
+                        postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterTankDraw)),
+                        transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceTankGlassDraw)));
+                    // 水槽はFurniture.drawとは別に基本画像を取得するため、追加画像を反映します。
+                    harmony.Patch(fishTankDraw,
+                        transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceFurnitureTextureLoad)));
+                }
+                else
+                    monitor.Log("CustomFurniture: FishTankFurniture.draw was not found; FishTankLayers is unavailable.", LogLevel.Warn);
+                if (furnitureDraw != null)
+                    harmony.Patch(furnitureDraw,
+                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeTankFurnitureDraw)) { priority = Priority.First });
+                // バニラの水槽ライト生成だけを抑制し、魚・装飾品の収容数は分類ごとに変更します。
+                var addLights = AccessTools.Method(typeof(Furniture), "addLights");
+                if (addLights != null)
+                    harmony.Patch(addLights, prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeAddFishTankLights)));
+                else
+                    monitor.Log("CustomFurniture: Furniture.addLights was not found; FishTankLight is unavailable.", LogLevel.Warn);
+                var tankCapacity = AccessTools.Method(typeof(FishTankFurniture), nameof(FishTankFurniture.GetCapacityForCategory));
+                if (tankCapacity != null)
+                    harmony.Patch(tankCapacity, postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterGetFishTankCapacity)));
+                else
+                    monitor.Log("CustomFurniture: FishTankFurniture.GetCapacityForCategory was not found; FishTankCapacity is unavailable.", LogLevel.Warn);
                 initialized = true;
             }
             catch (Exception ex)
@@ -125,7 +216,7 @@ namespace Ts_Core.Services.FurnitureRelated
         private static bool TryGetDefinition(string id, out CustomFurnitureModel model)
         {
             model = null!;
-            if (!initialized || !drawPatched)
+            if (!initialized)
                 return false;
             try
             {
@@ -135,13 +226,28 @@ namespace Ts_Core.Services.FurnitureRelated
                 var area = value.ScreenArea;
                 bool isTv = string.Equals(value.Type, "TV", StringComparison.OrdinalIgnoreCase);
                 bool isFurniture = string.Equals(value.Type, "Furniture", StringComparison.OrdinalIgnoreCase);
-                if ((!isTv && !isFurniture) || (isTv && (area == null ||
+                bool isFishTank = string.Equals(value.Type, "FishTank", StringComparison.OrdinalIgnoreCase);
+                if ((!isTv && !isFurniture && !isFishTank) ||
+                    (isFishTank && (value.FishArea == null || value.FishArea.X < 0 || value.FishArea.Y < 0 ||
+                                    value.FishArea.Width <= 0 || value.FishArea.Height <= 0)) ||
+                    (isTv && (area == null ||
                     area.X < 0 || area.Y < 0 || area.Width <= 0 || area.Height <= 0 ||
                     !(string.Equals(value.ScreenFit, "Stretch", StringComparison.OrdinalIgnoreCase) ||
                       string.Equals(value.ScreenFit, "Contain", StringComparison.OrdinalIgnoreCase) ||
                       string.Equals(value.ScreenFit, "Cover", StringComparison.OrdinalIgnoreCase)))))
                 {
-                    Warn(id, "Invalid Type, ScreenArea or ScreenFit.");
+                    Warn(id, "Invalid Type, ScreenArea, ScreenFit or FishArea.");
+                    return false;
+                }
+                if (isFishTank && value.FishTankCapacity is { } capacity &&
+                    (capacity.Swim < 0 || capacity.Ground < 0 || capacity.Decoration < 0))
+                {
+                    Warn(id, "FishTankCapacity values must be zero or greater.");
+                    return false;
+                }
+                if (isFishTank && value.FishTankLayers is { Enabled: true } && value.FishArea == null)
+                {
+                    Warn(id, "FishTankLayers requires FishArea.");
                     return false;
                 }
                 if (value.RotationVariants is { Enabled: true } variants && (variants.Count < 2 || variants.Count > 64))
@@ -170,6 +276,49 @@ namespace Ts_Core.Services.FurnitureRelated
                         }
                     }
                 }
+                if (value.RotationVariants is { Enabled: true, FishAreas: { } fishAreas } fishVariants)
+                {
+                    if (!isFishTank)
+                    {
+                        Warn(id, "RotationVariants.FishAreas requires Type FishTank.");
+                        return false;
+                    }
+                    foreach (var entry in fishAreas)
+                    {
+                        if (!int.TryParse(entry.Key, System.Globalization.NumberStyles.None,
+                            System.Globalization.CultureInfo.InvariantCulture, out int number) ||
+                            number < 1 || number > fishVariants.Count ||
+                            entry.Value == null || entry.Value.X < 0 || entry.Value.Y < 0 ||
+                            entry.Value.Width <= 0 || entry.Value.Height <= 0)
+                        {
+                            Warn(id, "RotationVariants.FishAreas contains an invalid number or fish area.");
+                            return false;
+                        }
+                    }
+                }
+                if (value.TextureVariants is { Enabled: true } textureVariants)
+                {
+                    if (textureVariants.Textures == null || textureVariants.Textures.Count == 0 ||
+                        textureVariants.Textures.Count > 63 ||
+                        textureVariants.Textures.Any(string.IsNullOrWhiteSpace) ||
+                        textureVariants.Textures.Distinct(StringComparer.OrdinalIgnoreCase).Count() != textureVariants.Textures.Count)
+                    {
+                        Warn(id, "TextureVariants.Textures must contain 1 to 63 unique, nonempty asset names.");
+                        return false;
+                    }
+                }
+                if (value.RotationVariants is { Enabled: true, Notifications: { } rotationNotifications } rotationForNotifications &&
+                    !ValidateNotifications(rotationNotifications, rotationForNotifications.Count))
+                {
+                    Warn(id, "RotationVariants.Notifications contains an invalid number or notification.");
+                    return false;
+                }
+                if (value.TextureVariants is { Enabled: true, Notifications: { } textureNotifications } textureForNotifications &&
+                    !ValidateNotifications(textureNotifications, textureForNotifications.Textures.Count + 1))
+                {
+                    Warn(id, "TextureVariants.Notifications contains an invalid number or notification.");
+                    return false;
+                }
                 model = value;
                 return true;
             }
@@ -180,11 +329,431 @@ namespace Ts_Core.Services.FurnitureRelated
             }
         }
 
+        /// <summary>通知番号と表示テキストを検証します。番号は1始まりです。</summary>
+        private static bool ValidateNotifications(Dictionary<string, CustomFurnitureVariantNotification> notifications, int count)
+        {
+            return notifications.All(entry =>
+                int.TryParse(entry.Key, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int number) &&
+                number >= 1 && number <= count && entry.Value != null &&
+                (!entry.Value.Show || !string.IsNullOrWhiteSpace(entry.Value.Text)));
+        }
+
+        //----------------------------------------
+        // 水槽の魚表示領域
+        //----------------------------------------
+
+        /// <summary>
+        /// バニラの魚描画・装飾品描画は維持し、領域の位置と大きさだけを置き換えます。
+        /// 設定座標は家具画像の左上を原点とする16px基準で、ゲーム内では4倍に拡大します。
+        /// </summary>
+        private static void AfterGetTankBounds(FishTankFurniture __instance, ref Rectangle __result)
+        {
+            CustomFurnitureModel? model = null;
+            if (TryGetDefinition(__instance.ItemId, out var currentModel) &&
+                string.Equals(currentModel.Type, "FishTank", StringComparison.OrdinalIgnoreCase))
+            {
+                model = currentModel;
+            }
+            else
+            {
+                // セーブ読込中はSaveLoadedの移行処理より先に旧水槽の魚が初期化されます。
+                // 中身を引き継ぐ移行対象に限り、移行先のFishAreaを一時的に適用します。
+                // 旧家具のデータは変更せず、移行後は通常の定義を使用します。
+                try
+                {
+                    var migration = MigrationService.GetFurnitureMigrations()
+                        .FirstOrDefault(entry => entry.PreserveFishTankContents &&
+                            !entry.EmptyFishTankOnly &&
+                            string.Equals(entry.OldId, __instance.ItemId, StringComparison.Ordinal));
+                    if (migration != null &&
+                        TryGetDefinition(migration.NewId, out var targetModel) &&
+                        string.Equals(targetModel.Type, "FishTank", StringComparison.OrdinalIgnoreCase))
+                    {
+                        model = targetModel;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Warn(__instance.ItemId, $"Could not resolve fish tank migration bounds: {ex.Message}");
+                }
+            }
+
+            if (model?.FishArea is not { } area)
+                return;
+
+            // 個別指定があれば現在のバリエーションを優先し、未指定なら共通領域を使用します。
+            if (model.RotationVariants is { Enabled: true, FishAreas: { } fishAreas } variants)
+            {
+                string number = (GetVariant(__instance, variants.Count) + 1)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (fishAreas.TryGetValue(number, out var variantArea) && variantArea != null)
+                    area = variantArea;
+            }
+
+            var bounds = __instance.boundingBox.Value;
+            var image = __instance.sourceRect.Value;
+            __result = new Rectangle(
+                bounds.Left + area.X * 4,
+                bounds.Bottom - image.Height * 4 + area.Y * 4,
+                area.Width * 4,
+                area.Height * 4);
+        }
+
+        //----------------------------------------
+        // 水槽ライト・分類別収容数
+        //----------------------------------------
+
+        /// <summary>FishTankLightがfalseのカスタム水槽だけ、バニラのライト生成を抑制します。</summary>
+        private static bool BeforeAddFishTankLights(Furniture __instance)
+        {
+            return __instance is not FishTankFurniture ||
+                   !TryGetDefinition(__instance.ItemId, out var model) ||
+                   !string.Equals(model.Type, "FishTank", StringComparison.OrdinalIgnoreCase) ||
+                   model.FishTankLight;
+        }
+
+        /// <summary>未指定の分類はバニラの上限を維持し、指定された分類だけ収容数を変更します。</summary>
+        private static void AfterGetFishTankCapacity(FishTankFurniture __instance, FishTankFurniture.FishTankCategories category, ref int __result)
+        {
+            if (!TryGetDefinition(__instance.ItemId, out var model) ||
+                !string.Equals(model.Type, "FishTank", StringComparison.OrdinalIgnoreCase) ||
+                model.FishTankCapacity is not { } capacity)
+                return;
+
+            int? limit = category switch
+            {
+                FishTankFurniture.FishTankCategories.Swim => capacity.Swim,
+                FishTankFurniture.FishTankCategories.Ground => capacity.Ground,
+                FishTankFurniture.FishTankCategories.Decoration => capacity.Decoration,
+                _ => null
+            };
+            if (limit.HasValue)
+                __result = limit.Value;
+        }
+
+        /// <summary>選択中の追加画像を取得します。基本画像または読込失敗時はnullです。</summary>
+        private static Texture2D? GetSelectedTexture(Furniture furniture)
+        {
+            if (!TryGetDefinition(furniture.ItemId, out var model) ||
+                model.TextureVariants is not { Enabled: true } variants || variants.Textures.Count == 0)
+                return null;
+
+            int index = GetTextureVariant(furniture, variants.Textures.Count + 1);
+            if (index == 0)
+                return null;
+
+            string asset = variants.Textures[index - 1];
+            try
+            {
+                return helper.GameContent.Load<Texture2D>(asset);
+            }
+            catch (Exception ex)
+            {
+                Warn(furniture.ItemId, $"TextureVariants could not load '{asset}': {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>家具自身のParsedItemDataから取得する画像のみ、選択中の追加画像に置き換えます。</summary>
+        private static Texture2D GetFurnitureTexture(StardewValley.ItemTypeDefinitions.ParsedItemData data, Furniture furniture)
+        {
+            return (ReferenceEquals(placementPreviewFurniture, furniture) ? GetPreviewTexture(furniture, false) : null)
+                ?? GetSelectedTexture(furniture) ?? data.GetTexture();
+        }
+
+        //----------------------------------------
+        // インベントリ・設置プレビュー専用画像
+        //----------------------------------------
+
+        /// <summary>設置範囲描画中の家具だけをプレビュー対象として記録します。</summary>
+        private static void BeforePlacementPreview(StardewValley.Object __instance, out Furniture? __state)
+        {
+            __state = placementPreviewFurniture;
+            placementPreviewFurniture = __instance as Furniture;
+        }
+
+        /// <summary>例外発生時も描画対象を元に戻します。</summary>
+        private static Exception? AfterPlacementPreview(Furniture? __state, Exception? __exception)
+        {
+            placementPreviewFurniture = __state;
+            return __exception;
+        }
+
+        /// <summary>番号別画像を優先し、未指定時は共通画像を使用します。</summary>
+        private static Texture2D? GetPreviewTexture(Furniture furniture, bool menu)
+        {
+            if (!TryGetDefinition(furniture.ItemId, out var model))
+                return null;
+            string? asset = model.PreviewTexture;
+            if (model.TextureVariants is { Enabled: true, PreviewTextures: { } previews } variants)
+            {
+                // インベントリは従来どおり基本バリエーションの画像を使用します。
+                int number = menu ? 1 : GetTextureVariant(furniture, variants.Textures.Count + 1) + 1;
+                if (previews.TryGetValue(number.ToString(System.Globalization.CultureInfo.InvariantCulture), out var specific) &&
+                    !string.IsNullOrWhiteSpace(specific))
+                    asset = specific;
+            }
+            if (string.IsNullOrWhiteSpace(asset))
+                return null;
+            try
+            {
+                return helper.GameContent.Load<Texture2D>(asset);
+            }
+            catch (Exception ex)
+            {
+                Warn(furniture.ItemId, $"PreviewTexture could not load '{asset}': {ex.Message}");
+                return null;
+            }
+        }
+
+        private static Texture2D GetMenuTexture(StardewValley.ItemTypeDefinitions.ParsedItemData data, Furniture furniture)
+        {
+            return GetPreviewTexture(furniture, true) ?? data.GetTexture();
+        }
+
+        /// <summary>メニューの家具画像だけを縮小し、バニラの描画位置やアイコン描画は維持します。</summary>
+        private static float FitMenuScale(float vanillaScale, Furniture furniture, float scaleSize)
+        {
+            if (!TryGetDefinition(furniture.ItemId, out var model) || !model.FitInMenu || scaleSize <= 0f)
+                return vanillaScale;
+
+            // drawInMenu と同じ基本画像の参照領域を使用します（画像全体の寸法ではありません）。
+            Rectangle source = ItemRegistry.GetDataOrErrorItem(furniture.QualifiedItemId).GetSourceRect();
+            int longest = Math.Max(source.Width, source.Height);
+            if (longest <= 0)
+                return vanillaScale;
+
+            // 64pxのスロットに左右・上下4pxずつの余白を確保します。
+            // 小さいメニュー倍率は維持し、ホバー拡大時も上限を超えないようにします。
+            const float maxMenuSize = 56f;
+            return Math.Min(vanillaScale, maxMenuSize / longest / Math.Max(1f, scaleSize));
+        }
+
+        /// <summary>家具の描画後に、スロット左下へ縁取り付きラベルを描画します。</summary>
+        private static void AfterMenuDraw(Furniture __instance, SpriteBatch __0, Vector2 __1, float __2, float __3, float __4, Color __6)
+        {
+            if (!TryGetDefinition(__instance.ItemId, out var model) || model.MenuLabel is not { } label ||
+                string.IsNullOrWhiteSpace(label.Text) || !float.IsFinite(label.Scale) || label.Scale <= 0f ||
+                !float.IsFinite(label.Opacity) || label.Opacity <= 0f || __2 <= 0f || __3 <= 0f)
+                return;
+
+            // 家具画像の倍率ではなく、呼び出し元のメニュー倍率を使用します。
+            var font = Game1.smallFont;
+            if (font == null)
+                return;
+            string text = label.Text.Replace('\r', ' ').Replace('\n', ' ');
+            // フォントに存在しない文字は代替文字に置き換え、描画例外を防ぎます。
+            var characters = font.Characters;
+            text = new string(text.Select(c => characters.Contains(c) ? c : '?').ToArray());
+            if (!characters.Contains('?') && text.Contains('?'))
+                return;
+            float scale = 0.75f * label.Scale * Math.Min(1f, __2);
+            Vector2 size = font.MeasureString(text);
+            // 長いラベルや大きな倍率でも隣のスロットにはみ出さないようにします。
+            scale = Math.Min(scale, 56f / Math.Max(1f, Math.Max(size.X, size.Y)));
+            float menuOpacity = Math.Clamp(__3, 0f, 1f) * (__6.A / 255f);
+            float opacity = Math.Clamp(label.Opacity, 0f, 1f) * menuOpacity;
+            if (opacity <= 0f)
+                return;
+            // 半透明時は8方向の縁取りが重なって濃くなるため、各描画の透明度を補正します。
+            // 通常時の縁取りとラベル独自のOpacity設定は従来どおり維持します。
+            float outlineOpacity = Math.Clamp(label.Opacity, 0f, 1f) * (1f - MathF.Pow(1f - menuOpacity, 1f / 8f));
+            Color color = ParseMenuLabelColor(label.Color, Color.White) * opacity;
+            Color outline = ParseMenuLabelColor(label.OutlineColor, Color.Black) * outlineOpacity;
+            // スロット中央または調整済みの左下を基準にラベルを配置します。
+            Vector2 position = __1 + (string.Equals(label.Position?.Trim(), "Center", StringComparison.OrdinalIgnoreCase)
+                ? new Vector2(32f, 36f) - size * scale / 2f
+                : new Vector2(4f, 73f - size.Y * scale));
+            float depth = Math.Min(1f, __4 + 0.0002f);
+            // 8方向に縁取りを描画し、その上に文字を重ねます。
+            for (int y = -1; y <= 1; y++)
+                for (int x = -1; x <= 1; x++)
+                    if (x != 0 || y != 0)
+                        __0.DrawString(font, text, position + new Vector2(x, y) * 2f, outline,
+                            0f, Vector2.Zero, scale, SpriteEffects.None, depth);
+            __0.DrawString(font, text, position, color, 0f, Vector2.Zero, scale, SpriteEffects.None, Math.Min(1f, depth + 0.0001f));
+        }
+
+        // MonoGameの標準色を初回のみ取得し、描画ごとのReflectionを避けます。
+        private static readonly Dictionary<string, Color> menuLabelNamedColors = typeof(Color)
+            .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(p => p.PropertyType == typeof(Color) && p.GetMethod != null && p.GetIndexParameters().Length == 0)
+            .ToDictionary(p => p.Name, p => (Color)p.GetValue(null)!, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>色名またはRGBの16進数表記を読み取り、不正な指定は既定色に戻します。</summary>
+        private static Color ParseMenuLabelColor(string? value, Color fallback)
+        {
+            value = value?.Trim();
+            if (value != null && menuLabelNamedColors.TryGetValue(value, out Color named))
+                return named;
+            if (value == null || value.Length != 7 || value[0] != '#' ||
+                !int.TryParse(value.Substring(1), System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture, out int rgb))
+                return fallback;
+            return new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        }
+
+        private static IEnumerable<CodeInstruction> ReplaceMenuTextureLoad(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = ReplaceTextureLoad(instructions, nameof(GetMenuTexture)).ToList();
+            var getter = AccessTools.Method(typeof(Furniture), "getScaleSize");
+            var fit = AccessTools.Method(typeof(CustomFurnitureService), nameof(FitMenuScale));
+            int index = codes.FindIndex(c => c.Calls(getter));
+            if (index < 0 || fit == null)
+            {
+                monitor.Log("CustomFurniture: menu scale call was not found; FitInMenu is unavailable.", LogLevel.Warn);
+                return codes;
+            }
+
+            // getScaleSize の戻り値のみ補正し、scaleSize 引数や DrawMenuIcons は変更しません。
+            codes.InsertRange(index + 1, new[]
+            {
+                new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Ldarg_3),
+                new CodeInstruction(OpCodes.Call, fit)
+            });
+            return codes;
+        }
+
+        /// <summary>家具描画の最初のGetTexture呼び出しだけを置換します。</summary>
+        private static IEnumerable<CodeInstruction> ReplaceFurnitureTextureLoad(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceTextureLoad(instructions, nameof(GetFurnitureTexture));
+        }
+
+        private static IEnumerable<CodeInstruction> ReplaceTextureLoad(IEnumerable<CodeInstruction> instructions, string replacementName)
+        {
+            var codes = instructions.ToList();
+            var getter = AccessTools.Method(typeof(StardewValley.ItemTypeDefinitions.ParsedItemData),
+                nameof(StardewValley.ItemTypeDefinitions.ParsedItemData.GetTexture));
+            var replacement = AccessTools.Method(typeof(CustomFurnitureService), replacementName);
+            int index = codes.FindIndex(c => c.Calls(getter));
+            if (index < 0 || replacement == null)
+                return codes;
+
+            var original = codes[index];
+            var loadFurniture = new CodeInstruction(OpCodes.Ldarg_0);
+            loadFurniture.labels.AddRange(original.labels);
+            loadFurniture.blocks.AddRange(original.blocks);
+            original.labels.Clear();
+            original.blocks.Clear();
+            codes.Insert(index, loadFurniture);
+            codes[index + 1] = new CodeInstruction(OpCodes.Call, replacement);
+            return codes;
+        }
+
+        //----------------------------------------
+        // 水槽の背景・前面ガラス（上下2レイヤー）
+        //----------------------------------------
+
+        /// <summary>水槽の描画開始時に、選択中のRotationVariantの背景領域へ一時的に切り替えます。</summary>
+        private static void BeforeTankDraw(FishTankFurniture __instance)
+        {
+            if (!TryGetDefinition(__instance.ItemId, out var model) ||
+                !string.Equals(model.Type, "FishTank", StringComparison.OrdinalIgnoreCase) ||
+                model.FishTankLayers is not { Enabled: true })
+                return;
+
+            var state = tankDrawStates.GetValue(__instance, _ => new TankDrawState());
+            if (state.Active)
+                return;
+            state.Active = true;
+            state.OriginalRect = null;
+            if (model.RotationVariants is not { Enabled: true } variants)
+                return;
+
+            int index = GetVariant(__instance, variants.Count);
+            if (index == 0)
+                return;
+            var rect = __instance.sourceRect.Value;
+            state.OriginalRect = rect;
+            int columns = variants.Columns ?? variants.Count;
+            rect.X += rect.Width * (index % columns);
+            rect.Y += rect.Height * 2 * (index / columns);
+            __instance.sourceRect.Value = rect;
+        }
+
+        /// <summary>描画後に元の家具画像参照領域を戻します。</summary>
+        private static void AfterTankDraw(FishTankFurniture __instance)
+        {
+            if (!tankDrawStates.TryGetValue(__instance, out var state) || !state.Active)
+                return;
+            if (state.OriginalRect.HasValue)
+                __instance.sourceRect.Value = state.OriginalRect.Value;
+            state.OriginalRect = null;
+            state.Active = false;
+        }
+
+        /// <summary>カスタム水槽の内部描画中だけ、バニラの家具本体画像の重複描画を防ぎます。</summary>
+        private static bool BeforeTankFurnitureDraw(Furniture __instance)
+        {
+            return __instance is not FishTankFurniture tank ||
+                   !tankDrawStates.TryGetValue(tank, out var state) || !state.Active;
+        }
+
+        /// <summary>
+        /// バニラ水槽の最初のガラスDraw呼び出しのみを置き換えます。
+        /// 魚・装飾品の描画ILには変更を加えません。
+        /// </summary>
+        private static IEnumerable<CodeInstruction> ReplaceTankGlassDraw(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = instructions.ToList();
+            var draw = AccessTools.Method(typeof(SpriteBatch), nameof(SpriteBatch.Draw),
+                new[] { typeof(Texture2D), typeof(Vector2), typeof(Rectangle?), typeof(Color),
+                    typeof(float), typeof(Vector2), typeof(float), typeof(SpriteEffects), typeof(float) });
+            var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(DrawTankLayers));
+            int index = codes.FindIndex(c => c.Calls(draw));
+            if (index < 0 || replacement == null)
+            {
+                monitor.Log("CustomFurniture: FishTank glass draw call was not found; FishTankLayers is unavailable.", LogLevel.Warn);
+                return codes;
+            }
+            var original = codes[index];
+            var loadTank = new CodeInstruction(OpCodes.Ldarg_0);
+            loadTank.labels.AddRange(original.labels);
+            loadTank.blocks.AddRange(original.blocks);
+            original.labels.Clear();
+            original.blocks.Clear();
+            codes.Insert(index, loadTank);
+            codes[index + 1] = new CodeInstruction(OpCodes.Call, replacement);
+            return codes;
+        }
+
+        /// <summary>
+        /// 背景を家具基準深度、前面ガラスをバニラのガラス深度に描きます。
+        /// 画像は上段が背景、直下が前面ガラスで、どちらも同じ表示位置です。
+        /// </summary>
+        private static void DrawTankLayers(SpriteBatch batch, Texture2D texture, Vector2 position,
+            Rectangle? glassSource, Color color, float rotation, Vector2 origin, float scale,
+            SpriteEffects effects, float glassDepth, FishTankFurniture tank)
+        {
+            if (!tankDrawStates.TryGetValue(tank, out var state) || !state.Active)
+            {
+                batch.Draw(texture, position, glassSource, color, rotation, origin, scale, effects, glassDepth);
+                return;
+            }
+            texture = (ReferenceEquals(placementPreviewFurniture, tank) ? GetPreviewTexture(tank, false) : null)
+                ?? GetSelectedTexture(tank) ?? texture;
+            var background = tank.sourceRect.Value;
+            var foreground = new Rectangle(background.X, background.Y + background.Height,
+                background.Width, background.Height);
+            if (background.X < 0 || background.Y < 0 || foreground.Right > texture.Width ||
+                foreground.Bottom > texture.Height)
+            {
+                Warn(tank.ItemId, "FishTankLayers sprite exceeds the texture bounds.");
+                return;
+            }
+            batch.Draw(texture, position, background, color, rotation, origin, scale, effects,
+                glassDepth - 0.0001f);
+            batch.Draw(texture, position, foreground, color, rotation, origin, scale, effects, glassDepth);
+        }
+
         /// <summary>定義がある場合に限り、家具のツールチップ説明文をバニラの文字幅処理で折り返します。</summary>
         private static void AfterGetDescription(Furniture __instance, ref string __result)
         {
             if (TryGetDefinition(__instance.ItemId, out var model) && model.Description != null)
-                __result = Game1.parseText(model.Description, Game1.smallFont, 380);
+                __result = Game1.parseText(model.Description, Game1.smallFont, 480);
         }
 
         //----------------------------------------
@@ -433,14 +1002,139 @@ namespace Ts_Core.Services.FurnitureRelated
         // 回転操作によるスプライト切り替え
         //----------------------------------------
 
+        /// <summary>複製先の家具を記録し、内部回転によるVariantの変更を防ぎます。</summary>
+        private static void BeforeCopyFurniture(Furniture __instance, out Furniture? __state)
+        {
+            __state = copyingFurniture;
+            copyingFurniture = __instance;
+        }
+
+        /// <summary>複製終了時に状態を復元します。例外発生時も回転操作への影響を残しません。</summary>
+        private static void AfterCopyFurniture(Furniture? __state)
+        {
+            copyingFurniture = __state;
+        }
+
         /// <summary>対象家具の回転を表示バリエーションの変更に置き換えます。</summary>
         private static bool BeforeRotate(Furniture __instance)
         {
-            if (!TryGetDefinition(__instance.ItemId, out var model) || model.RotationVariants is not { Enabled: true } variants)
+            // GetOneCopyFromはmodDataをコピー済みなので、ここでVariantを進めないようにします。
+            if (ReferenceEquals(copyingFurniture, __instance))
+                return true;
+            if (!TryGetDefinition(__instance.ItemId, out var model))
+                return true;
+            if (model.TextureVariants is { Enabled: true } textureVariants &&
+                ModEntry.Config.TextureVariantsModifierKey.IsDown())
+            {
+                int count = textureVariants.Textures.Count + 1;
+                int currentTexture = GetTextureVariant(__instance, count);
+                int nextTexture = (currentTexture + 1) % count;
+                __instance.modData[TextureVariantKey] = nextTexture.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (helper.Input.IsDown(SButton.MouseRight))
+                    ShowVariantNotification(textureVariants.Notifications, nextTexture + 1);
+                return false;
+            }
+            if (model.RotationVariants is not { Enabled: true } variants)
                 return true;
             int current = GetVariant(__instance, variants.Count);
-            __instance.modData[RotationVariantKey] = ((current + 1) % variants.Count).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            int next = (current + 1) % variants.Count;
+            __instance.modData[RotationVariantKey] = next.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (helper.Input.IsDown(SButton.MouseRight))
+                ShowVariantNotification(variants.Notifications, next + 1);
             return false;
+        }
+
+        /// <summary>リセットキーを押した瞬間に、手持ちまたはカーソル位置の家具を初期状態に戻します。</summary>
+        private static void OnVariantsResetPressed(object? sender, ButtonsChangedEventArgs e)
+        {
+            if (!Context.IsPlayerFree || !ModEntry.Config.VariantsResetModifierKey.JustPressed())
+                return;
+
+            // 設置プレビュー中は手持ち家具を優先し、背後の設置済み家具には作用させません。
+            Furniture? furniture = Game1.player.CurrentItem as Furniture;
+            if (furniture == null)
+            {
+                Vector2 cursor = e.Cursor.AbsolutePixels;
+                furniture = Game1.currentLocation.furniture.FirstOrDefault(item =>
+                    item.boundingBox.Value.Contains((int)cursor.X, (int)cursor.Y));
+            }
+            if (furniture == null || !TryGetDefinition(furniture.ItemId, out var model) ||
+                (model.RotationVariants is not { Enabled: true } && model.TextureVariants is not { Enabled: true }))
+                return;
+
+            helper.Input.SuppressActiveKeybinds(ModEntry.Config.VariantsResetModifierKey);
+            ResetVariants(furniture, model);
+        }
+
+        /// <summary>有効なVariantを初期状態に戻します。家具本体や内容物は変更しません。</summary>
+        private static void ResetVariants(Furniture furniture, CustomFurnitureModel model)
+        {
+            if (model.RotationVariants is { Enabled: true } rotation && GetVariant(furniture, rotation.Count) != 0)
+                furniture.modData[RotationVariantKey] = "0";
+            if (model.TextureVariants is { Enabled: true } texture && GetTextureVariant(furniture, texture.Textures.Count + 1) != 0)
+                furniture.modData[TextureVariantKey] = "0";
+            // リセット時は個別の切り替え通知を表示しません。
+            variantNotificationText = null;
+            variantNotificationTicks = 0;
+        }
+
+        /// <summary>CPで指定された番号の通知だけを表示します。TextはCP側でi18nトークンを使用できます。</summary>
+        private static void ShowVariantNotification(Dictionary<string, CustomFurnitureVariantNotification>? notifications, int number)
+        {
+            // 通知しないバリエーションへの切り替えでも、前の表示は残しません。
+            variantNotificationText = null;
+            variantNotificationTicks = 0;
+            if (notifications == null || !notifications.TryGetValue(number.ToString(System.Globalization.CultureInfo.InvariantCulture), out var notification) ||
+                notification is not { Show: true } || string.IsNullOrWhiteSpace(notification.Text))
+                return;
+            variantNotificationText = notification.Text;
+            variantNotificationTicks = VariantNotificationDuration;
+        }
+
+        //----------------------------------------
+        // バリエーション通知の独立HUD描画
+        //----------------------------------------
+
+        /// <summary>新しい通知が来たら前の表示を置き換え、一定時間後に消します。</summary>
+        private static void OnVariantNotificationTicked(object? sender, UpdateTickedEventArgs e)
+        {
+            if (variantNotificationTicks <= 0)
+                return;
+            if (--variantNotificationTicks == 0)
+                variantNotificationText = null;
+        }
+
+        /// <summary>アイテム取得HUDとは独立して、ツールバーの上に文字だけの通知枠を描画します。</summary>
+        private static void OnVariantNotificationRendered(object? sender, RenderedHudEventArgs e)
+        {
+            if (variantNotificationTicks <= 0 || string.IsNullOrWhiteSpace(variantNotificationText) ||
+                !Context.IsWorldReady || Game1.activeClickableMenu != null)
+                return;
+
+            const int horizontalPadding = 24;
+            const int verticalPadding = 16;
+            const int toolbarGap = 32;
+            Vector2 textSize = Game1.smallFont.MeasureString(variantNotificationText);
+            int width = (int)Math.Ceiling(textSize.X) + horizontalPadding * 2;
+            int height = (int)Math.Ceiling(textSize.Y) + verticalPadding * 2;
+            int screenWidth = Game1.uiViewport.Width;
+            int screenHeight = Game1.uiViewport.Height;
+            int x = (screenWidth - width) / 2;
+
+            // ツールバーが画面下にある場合は、その上端を基準に配置します。
+            int toolbarTop = screenHeight;
+            Toolbar? toolbar = Game1.onScreenMenus.OfType<Toolbar>().FirstOrDefault();
+            if (toolbar != null && toolbar.buttons.Count > 0)
+            {
+                int top = toolbar.buttons.Min(button => button.bounds.Top);
+                if (top > screenHeight / 2)
+                    toolbarTop = top;
+            }
+            int y = Math.Max(8, toolbarTop - height - toolbarGap);
+            IClickableMenu.drawTextureBox(e.SpriteBatch, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                x, y, width, height, Color.White, 1f, drawShadow: false);
+            e.SpriteBatch.DrawString(Game1.smallFont, variantNotificationText,
+                new Vector2(x + horizontalPadding, y + verticalPadding), Game1.textColor);
         }
 
         private static int GetVariant(Furniture furniture, int count)
@@ -452,10 +1146,22 @@ namespace Ts_Core.Services.FurnitureRelated
             return 0;
         }
 
+        /// <summary>保存されたテクスチャ番号を取得します。0はData/Furnitureの基本画像です。</summary>
+        private static int GetTextureVariant(Furniture furniture, int count)
+        {
+            if (furniture.modData.TryGetValue(TextureVariantKey, out string? stored) &&
+                int.TryParse(stored, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index) &&
+                index >= 0 && index < count)
+                return index;
+            return 0;
+        }
+
         /// <summary>描画中のみ、Columnsで指定された列数に従って参照領域を選択します。</summary>
         private static void BeforeDraw(Furniture __instance, out Rectangle? __state)
         {
             __state = null;
+            if (__instance is FishTankFurniture tank && tankDrawStates.TryGetValue(tank, out var tankState) && tankState.Active)
+                return;
             if (!TryGetDefinition(__instance.ItemId, out var model) || model.RotationVariants is not { Enabled: true } variants)
                 return;
 
