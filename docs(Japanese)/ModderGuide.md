@@ -116,6 +116,8 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
 v2.0.0では、[Instant Touch Warp](ModderGuide_WarpServices.md)、[ModConfigトークン](ModderGuide_ContentPatcherIntegration.md)、[tsCoreChangeMapTile](ModderGuide_EventCommands.md)を追加しました。
 
+v2.1.1 以降は [地形要素管理](ModderGuide_TerrainFeatures.md) をContent Pack独自のGMCMから実行できるボタンも登録できます。
+
 各機能の個別ガイドについては、[詳細ドキュメント](#-詳細ドキュメント)を参照してください。
 
 ------------------------------------------------------------------------
@@ -144,6 +146,7 @@ Query、Map Property、各種連携機能、カスタムData Assetを使用で�
 -   Position Picker定義
 -   Mod Conflict Warnings定義
 -   Polyamory Sweet Rooms設定画面を開くGMCMボタン
+-   地形要素管理を実行するGMCMボタン（`TsCore/TerrainFeaturesButtons`）
 
 `TsCore/BigCraftableExtension` を通して登録したBigCraftable
 Extensionでは、BigCraftableへ設定可能なインタラクション、当たり判定サイズ、テクスチャ、アニメーション、エフェクト、ライトなどの任意機能を追加できます。
@@ -311,3 +314,9 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [Custom Furniture](ModderGuide_CustomFurniture.md)：水槽、テクスチャ切り替え、通知、プレビュー画像、FitInMenu、MenuLabel、初期化操作、説明文幅の拡張。
 - [Migration System](ModderGuide_MigrationSystem.md)：複数旧IDの指定、水槽の内容物を保持した移行。
 - Better Craftingのゲームメニュー内のレシピページボタン、家具複製時のバリエーション、温室・地下室内からロードした際の壁紙・床材復元を修正。
+
+## v2.1.1 の追加・変更点
+
+- [Map Properties](ModderGuide_MapProperties.md)：`TsCoreSecretWoodsEffects`（秘密の森の視覚演出）、`TsCoreSecretWoodsMusic`（BGM）、`TsCoreAllowHorseWarp`（騎乗したまま屋内へWarp）、`TsCoreWaterColor`（水面色・透明度）、`TsCoreSeasonalTerrainFeatures`（栽培条件を維持した季節別描画）を追加。
+- `TsCoreGreenhouse` の許可Typeに `All` を追加。
+- [Terrain Features](ModderGuide_TerrainFeatures.md)：`TsCore/TerrainFeaturesButtons` によるContent Pack独自のGMCMボタン、複数Location・対象項目、確認画面、翻訳されたLocation表示名に対応。

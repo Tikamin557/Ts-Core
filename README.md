@@ -24,6 +24,7 @@ T's Core also includes optional convenience features for players, including a cu
   - Supports mouse controls on PC and touch-friendly controls on Android
 - Android support, including Android-specific controls and an in-game SMAPI console
 - Terrain Features management menu (Reset, Clear, and Generate) with selectable targets and map scope
+  - Content Pack GMCM operation buttons with multiple locations and targets, confirmation, and localized location names
 - Relationship services and support for third-party marriage APIs
 - Location tracking and location-related services
 - Warp Actions and reusable Warp Providers
@@ -32,7 +33,10 @@ T's Core also includes optional convenience features for players, including a cu
 - Post Renovation Patch system for applying map patches after FarmHouse renovations and other runtime map changes
 - Custom Map Properties for additional location behavior
   - Timed exits with optional dialogue and sound
-  - Greenhouse-compatible custom locations with configurable fruit tree floor types
+  - Greenhouse-compatible custom locations with configurable fruit tree floor types, including `All`
+  - Secret Woods visual effects and music for custom maps
+  - Mounted warps into indoor maps and customizable water surface colors
+  - Seasonal terrain visuals independent of greenhouse growing conditions
   - FarmHouse-style ambient lighting for custom locations
   - Out-of-bounds foreground masking using `TsCoreOutOfBoundsMask`
 - Building Services for adding custom settings and visual features to buildings, including HumanDoor touch entry, flooring-aware Draw Layers, building skin textures, and per-building animation timing
@@ -100,7 +104,7 @@ The Modder Guide covers:
 - Notification System and custom Notification Themes
 - Content Patcher Integration and Tokens, including `ModConfig`
 - Position Picker for visual coordinate selection from Content Pack GMCM settings
-- Terrain Features management menu for players
+- Terrain Features management menu and Content Pack GMCM operation buttons
 - Mod Conflict Warnings for detecting incompatible mod combinations
 - Shortcut Panel configuration and CJB Cheats Menu warp shortcuts
 - Polyamory Sweet Rooms spouse room presets
@@ -112,6 +116,8 @@ T's Core provides custom Data Assets which allow Content Patcher packs to regist
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.1: [Map Properties](docs/ModderGuide_MapProperties.md) for Secret Woods effects and music, mounted indoor warps, water colors, seasonal terrain visuals, and all-type fruit tree planting; [Terrain Features Management](docs/ModderGuide_TerrainFeatures.md) GMCM operation buttons with localized location names.
 
 New in v2.1.0: Expanded [Custom Furniture](docs/ModderGuide_CustomFurniture.md) with fish tanks, independent texture variants, notifications, preview textures, menu icon fitting, labels, and configurable reset controls. [Migration System](docs/ModderGuide_MigrationSystem.md) supports multiple old IDs and fish tank contents.
 
@@ -144,6 +150,8 @@ Content Packs can also register visual coordinate pickers through `TsCore/Positi
 See the **[Position Picker Guide](docs/ModderGuide_PositionPicker.md)** for details.
 
 The **Terrain Features** menu provides Reset, Clear, and Generate operations for selected terrain features and objects. Open it using the configurable key (default `L`) or the Shortcut Panel.
+
+Content Packs can register their own GMCM operation buttons through `TsCore/TerrainFeaturesButtons`, independently of the player menu keybind or Shortcut Panel.
 
 See the **[Terrain Features Guide](docs/ModderGuide_TerrainFeatures.md)** for details.
 

@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using Microsoft.Xna.Framework;
 using StardewValley;
+using Ts_Core.Services.MapRelated.TsCoreSecretWoodsEffects;
 
 namespace Ts_Core.Services.MapRelated.TsCoreAmbientLight
 {
@@ -49,7 +50,8 @@ namespace Ts_Core.Services.MapRelated.TsCoreAmbientLight
             GameLocation __instance)
         {
             if (!TsCoreAmbientLightService.IsFarmhouseMode(
-                __instance))
+                    __instance)
+                || TsCoreSecretWoodsEffectsService.IsEnabled(__instance))
             {
                 return true;
             }

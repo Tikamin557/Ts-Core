@@ -46,6 +46,11 @@ This guide explains the custom map properties currently supported by T's Core.
 - [TsCoreDecoratableGreenhouse](#tscoredecoratablegreenhouse)
 - [TsCoreAlwaysFront layers](#tscorealwaysfront-layers)
 - [TsCoreAmbientLight](#tscoreambientlight)
+- [TsCoreSecretWoodsEffects](#tscoresecretwoodseffects)
+- [TsCoreSecretWoodsMusic](#tscoresecretwoodsmusic)
+- [TsCoreAllowHorseWarp](#tscoreallowhorsewarp)
+- [TsCoreWaterColor](#tscorewatercolor)
+- [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures)
 - [TsCoreTimedExit](#tscoretimedexit)
 - [TsCoreTimedExitMessage](#tscoretimedexitmessage)
 - [TsCoreTimedExitSound](#tscoretimedexitsound)
@@ -706,9 +711,11 @@ TsCoreGreenhouse = Dirt, Grass
 
 Starting in v2.0.4, `None` is also allowed. It matches a Back tile with **no `Type` property** (e.g. `Dirt, Grass, None`).
 
+Starting in v2.1.1, `All` allows every floor type, including custom types and tiles without a `Type`. Only the `All` keyword is case-insensitive. `TsCoreNoFruitTree` exclusions and normal placement restrictions, such as obstacles and tree spacing, still apply.
+
 When this map property is present, T's Core marks the location as a greenhouse. This enables the normal greenhouse behavior used by Stardew Valley, including greenhouse-compatible planting behavior.
 
-For fruit trees, the value of `TsCoreGreenhouse` is also used as an allow-list for the Back-layer `Type` tile property. A fruit tree can only be placed on a tile whose Back layer has one of the listed `Type` values.
+For fruit trees, the value of `TsCoreGreenhouse` is also used as an allow-list for the Back-layer `Type` tile property. Unless `All` is specified, the Back-layer type must match an allowed value (or `None` for an unset type).
 
 For example, with:
 
@@ -722,11 +729,21 @@ the intended planting tiles should have:
 Type = Dirt
 ```
 
-on the Back layer. Multiple allowed values can be separated by commas. Matching is case-sensitive.
+on the Back layer. Multiple allowed values can be separated by commas. Individual type names are case-sensitive (except `All`).
 
 The restriction is applied during the actual fruit tree placement check. T's Core keeps Stardew Valley's normal greenhouse placement-preview behavior, so the preview itself is not replaced with a separate custom rule.
 
 T's Core also resets the footstep state before checking footsteps in these locations so tiles without a `Type` property don't incorrectly keep the previous tile's footstep sound.
+
+Example using `All`:
+
+```text
+TsCoreGreenhouse = All
+TsCoreNoFruitTree = 10 5 15 8
+TsCoreSeasonalTerrainFeatures = T
+```
+
+Use [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures) to retain seasonal terrain visuals alongside greenhouse growing conditions.
 
 ### Content Patcher Example
 
@@ -739,6 +756,163 @@ T's Core also resets the footstep state before checking footsteps in these locat
   }
 }
 ```
+
+---
+
+## TsCoreSecretWoodsEffects
+
+Starting in v2.1.1, custom maps can reproduce the visual effects of the vanilla Secret Woods (Woods).
+
+```text
+TsCoreSecretWoodsEffects = T
+```
+
+Use a string map property. `true` / `T` enables the feature; `false` / `F`, an omitted property, or other values leave it disabled. Values are case-insensitive. This boolean syntax also applies to `TsCoreSecretWoodsMusic`, `TsCoreAllowHorseWarp`, and `TsCoreSeasonalTerrainFeatures` below.
+
+- Secret Woods ambient lighting (base RGB 150, 120, 50), including changes over the course of the day.
+- Floating particles and drifting leaves in spring, summer, and fall. Winter has particles but no leaves; neither is generated in rainy weather.
+- Time-based opacity changes for map light sources (such as those defined by the `Light` map property), not furniture or player lights.
+- Secret Woods lighting takes precedence if `TsCoreAmbientLight` is also enabled.
+
+The effects are not applied a second time to the vanilla Woods. This property does not add its stumps, slimes, statue, or other gameplay behavior. Music is configured separately.
+
+## TsCoreSecretWoodsMusic
+
+Starting in v2.1.1, maps can reproduce the music selection behavior of the Secret Woods.
+
+```text
+TsCoreSecretWoodsMusic = T
+```
+
+T's Core references the Woods music definition in `Data/Locations` and lets the game handle music selection, playback, and stopping. The destination's legacy `Music` map property is suppressed for music selection. A separate `Music` or `MusicIgnoredInRain` definition in the custom location data is unnecessary. Other location data is not changed.
+
+With vanilla definitions, `woodsTheme` is selected during the day and suppressed when entering at night or in rainy weather. A track already playing is not forcibly stopped at nightfall while the player remains on the map; it may stop or change when moving to another map, as in vanilla. Changes made by other mods to Woods music data are also respected.
+
+### Content Patcher Example
+
+```json
+{
+  "Action": "EditMap",
+  "Target": "Maps/Custom_MyWoods",
+  "MapProperties": {
+    "TsCoreSecretWoodsEffects": "T",
+    "TsCoreSecretWoodsMusic": "T"
+  }
+}
+```
+
+The two properties can be used independently.
+
+## TsCoreAllowHorseWarp
+
+Starting in v2.1.1, players can warp from an outdoor location into an indoor map while riding a horse.
+
+```text
+TsCoreAllowHorseWarp = T
+```
+
+Set this on the **destination indoor map**, not the source. Only the vanilla dismount decision for this warp is overridden; the game handles player/horse movement and synchronization. Unconfigured maps, other warp directions, and separate dismount behavior such as festivals are unchanged. Collision and passage width are not changed.
+
+## TsCoreWaterColor
+
+Starting in v2.1.1, the color and opacity multiplier of water surface effects (waves) can be customized on indoor and outdoor maps.
+
+### Syntax
+
+```text
+TsCoreWaterColor = R G B Opacity
+```
+
+| Value | Description |
+|---|---|
+| R / G / B | Integers from 0 to 255 |
+| Opacity | Multiplier from 0 to 1; use `.` as the decimal separator |
+
+Use a whitespace-separated string. Internally, the color is calculated as `new Color(r, g, b) * opacity`, multiplying both RGB and alpha. A multiplier of `0` hides only the wave effect. An omitted or invalid value leaves vanilla coloring unchanged; invalid values log a warning.
+
+The specified color is independent of season. The underlying water tiles, fishing rules, and wave animation are unchanged.
+
+### Indoor Map Example
+
+```text
+indoorWater = T
+TsCoreWaterColor = 50 100 200 0.5
+```
+
+Set the vanilla `Water` tile property on the relevant Back-layer tiles. The vanilla `indoorWater` map property enables water effects indoors; it is normally unnecessary outdoors.
+
+### Color Examples
+
+#### Vanilla special locations
+
+| Use | Value |
+|---|---|
+| Mine floor 20 (normal) | `50 100 200 0.5` |
+| Mine floor 60 (ice) | `50 100 200 0.5` |
+| Mine floor 100 (lava) | `255 0 0 0.8` |
+| Sewer | `50 205 50 0.75` |
+
+#### Vanilla seasonal colors
+
+| Use | Value |
+|---|---|
+| Spring | `120 200 255 0.5` |
+| Summer | `60 240 255 0.5` |
+| Fall | `255 130 200 0.5` |
+| Winter | `130 80 255 0.5` |
+
+#### Custom color templates
+
+| Use | Value |
+|---|---|
+| White | `255 255 255 0.5` |
+| Light Blue | `100 200 255 0.5` |
+| Deep Blue | `30 60 180 0.5` |
+| Turquoise | `50 220 200 0.5` |
+| Green | `50 200 100 0.5` |
+| Yellow Green | `150 200 50 0.5` |
+| Purple | `180 80 255 0.5` |
+| Pink | `255 150 200 0.5` |
+| Gold | `255 215 50 0.5` |
+| Orange | `255 120 30 0.8` |
+| Brown | `150 100 50 0.5` |
+| Gray | `150 150 150 0.5` |
+
+#### Additional opacity examples
+
+| Use | Value |
+|---|---|
+| Transparent waves | `255 255 255 0` |
+| Faint white waves | `255 255 255 0.25` |
+| White without attenuation | `255 255 255 1.0` |
+| Faint black waves | `0 0 0 0.2` |
+
+The final appearance depends on the water texture, underlying tiles, and ambient lighting. Custom colors are starting points for visual adjustment.
+
+## TsCoreSeasonalTerrainFeatures
+
+Starting in v2.1.1, terrain visuals can follow the location's actual season while greenhouse growing conditions remain unchanged. This property works indoors or outdoors and is independent of `TsCoreGreenhouse`.
+
+```text
+TsCoreSeasonalTerrainFeatures = T
+```
+
+Supports small and large bushes, tea bushes, normal trees, fruit trees, fall tilled-soil coloring, and winter tilled-soil textures. Medium bushes already follow the season; special bush graphics are preserved. Special soil coloring in the mines, volcano, and beach is preserved. Crop and grass rendering are unchanged.
+
+Greenhouse status, crop growth conditions, fruit production, and fruit tree planting restrictions are unchanged. `TsCoreNoFruitTree` and `TsCoreFruitTreeGround` remain usable.
+
+```json
+{
+  "Action": "EditMap",
+  "Target": "Maps/Custom_MySeasonalGreenhouse",
+  "MapProperties": {
+    "TsCoreGreenhouse": "All",
+    "TsCoreSeasonalTerrainFeatures": "T"
+  }
+}
+```
+
+After changing the property, re-enter the map to allow texture refreshes such as tree textures.
 
 ---
 

@@ -836,6 +836,11 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 helper,
                 monitor);
 
+            ContentPatcherTerrainFeaturesButtonService.BeginConfigMenuRegistration(
+                rawContentPack,
+                helper,
+                monitor);
+
             //----------------------------------------
             // GMCM再登録
             //----------------------------------------
@@ -861,6 +866,10 @@ namespace Ts_Core.Services.ContentPatcherRelated
                     monitor);
 
                 ContentPatcherPsrRoomPresetButtonService.CompleteConfigMenuRegistration(
+                    helper,
+                    monitor);
+
+                ContentPatcherTerrainFeaturesButtonService.CompleteConfigMenuRegistration(
                     helper,
                     monitor);
             }

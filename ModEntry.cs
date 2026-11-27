@@ -25,11 +25,16 @@ using Ts_Core.Services.Location;
 using Ts_Core.Services.LocationFixes;
 using Ts_Core.Services.MapRelated.PostRenovation;
 using Ts_Core.Services.MapRelated.TimedExit;
+using Ts_Core.Services.MapRelated.TsCoreAllowHorseWarp;
 using Ts_Core.Services.MapRelated.TsCoreAlwaysFront;
 using Ts_Core.Services.MapRelated.TsCoreAmbientLight;
 using Ts_Core.Services.MapRelated.TsCoreDecoratableCellar;
 using Ts_Core.Services.MapRelated.TsCoreGreenhouse;
 using Ts_Core.Services.MapRelated.TsCoreOutOfBoundsMask;
+using Ts_Core.Services.MapRelated.TsCoreSeasonalTerrainFeatures;
+using Ts_Core.Services.MapRelated.TsCoreSecretWoodsEffects;
+using Ts_Core.Services.MapRelated.TsCoreSecretWoodsMusic;
+using Ts_Core.Services.MapRelated.TsCoreWaterColor;
 using Ts_Core.Services.Migration;
 using Ts_Core.Services.Notification;
 using Ts_Core.Services.PolyamorySweetRoomsRelated;
@@ -184,6 +189,21 @@ namespace Ts_Core
             // Vanilla FarmHouseと同じAmbient Light処理を適用
             TsCoreAmbientLightPatch.Apply(
                 harmony);
+
+            // 秘密の森の環境光・光の粒・葉っぱの演出を適用
+            TsCoreSecretWoodsEffectsPatch.Apply(harmony, helper);
+
+            // 秘密の森のBGM定義を対象マップに適用
+            TsCoreSecretWoodsMusicPatch.Apply(harmony, Monitor);
+
+            // 馬に乗ったまま対象の屋内マップへワープ
+            TsCoreAllowHorseWarpPatch.Apply(harmony, Monitor);
+
+            // マップごとの水面エフェクトの描画色を適用
+            TsCoreWaterColorPatch.Apply(harmony, Monitor);
+
+            // 地形要素の見た目を実際の季節に合わせる
+            TsCoreSeasonalTerrainFeaturesPatch.Apply(harmony, Monitor);
 
             // FarmHouse配偶者部屋の特殊表示物を
             // T's Core Option設定に応じて調整
@@ -590,6 +610,13 @@ namespace Ts_Core
                 helper);
 
             //----------------------------------------
+            // Content Patcher Terrain Features Button
+            //----------------------------------------
+
+            ContentPatcherTerrainFeaturesButtonService.Initialize(
+                helper);
+
+            //----------------------------------------
             // FarmHouseセラー入口修正
             //----------------------------------------
 
@@ -751,6 +778,11 @@ namespace Ts_Core
             helper.Events.Content.AssetRequested
                 += PsrRoomPresetButtonDataService.OnAssetRequested;
 
+            // Terrain Features GMCM Button
+            // TsCore/TerrainFeaturesButtons Data Assetを提供
+            helper.Events.Content.AssetRequested
+                += TerrainFeaturesButtonDataService.OnAssetRequested;
+
             helper.Events.Content.AssetReady
                 += BigCraftableExtensionDataService.OnAssetReady;
 
@@ -860,6 +892,9 @@ namespace Ts_Core
             Helper.GameContent.InvalidateCache(
                 PsrRoomPresetButtonDataService.AssetName);
 
+            Helper.GameContent.InvalidateCache(
+                TerrainFeaturesButtonDataService.AssetName);
+
             //----------------------------------------
             // T's Core GMCM表示条件反映
             //----------------------------------------
@@ -889,7 +924,7 @@ namespace Ts_Core
             object? sender,
             LocaleChangedEventArgs e)
         {
-            // Position Picker / PSR Room Preset ButtonのData Assetには
+            // Position Picker / PSR Room Preset Button / Terrain Features ButtonのData Assetには
             // Content Patcherで解決済みのi18n文字列が入るため、
             // 言語変更後に再生成してからGMCMを再登録します。
             Helper.GameContent.InvalidateCache(
@@ -897,6 +932,9 @@ namespace Ts_Core
 
             Helper.GameContent.InvalidateCache(
                 PsrRoomPresetButtonDataService.AssetName);
+
+            Helper.GameContent.InvalidateCache(
+                TerrainFeaturesButtonDataService.AssetName);
 
             // GameLaunched以前はContent PatcherのContentPacksが
             // 未初期化のため、起動後の既存遅延更新に任せます。

@@ -23,6 +23,7 @@ This guide explains how to use the public features provided by **T's Core** in C
 - 📄 [Notification System](ModderGuide_NotificationSystem.md)
 - ✅ **Content Patcher Integration** *(Current Page)*
 - 📄 [Position Picker](ModderGuide_PositionPicker.md)
+- 📄 [Terrain Features](ModderGuide_TerrainFeatures.md)
 - 📄 [Event Commands](ModderGuide_EventCommands.md)
 - 📄 [Other Features](ModderGuide_OtherFeatures.md)
 
@@ -489,6 +490,7 @@ TsCore/PostRenovationPatches
 TsCore/PsrRoomPresets
 TsCore/PositionPickers
 TsCore/PsrRoomPresetButtons
+TsCore/TerrainFeaturesButtons
 ```
 
 When developing a Content Patcher Content Pack which edits these assets, use:
@@ -502,6 +504,8 @@ after changing the Content Pack.
 The target Content Pack's patches are reloaded, allowing changes to these Data Assets to be refreshed without using a separate T's Core resource reload command.
 
 For detailed information about each Data Asset, see its corresponding system guide.
+
+`TsCore/TerrainFeaturesButtons` (v2.1.1) registers operation buttons in a Content Pack’s GMCM without a dummy ConfigSchema field. See [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) for details.
 
 ---
 

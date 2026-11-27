@@ -53,6 +53,11 @@ Propertyについて説明します。
 -   [TsCoreDecoratableGreenhouse](#tscoredecoratablegreenhouse)
 -   [TsCoreAlwaysFront レイヤー](#tscorealwaysfront-レイヤー)
 -   [TsCoreAmbientLight](#tscoreambientlight)
+-   [TsCoreSecretWoodsEffects](#tscoresecretwoodseffects)
+-   [TsCoreSecretWoodsMusic](#tscoresecretwoodsmusic)
+-   [TsCoreAllowHorseWarp](#tscoreallowhorsewarp)
+-   [TsCoreWaterColor](#tscorewatercolor)
+-   [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures)
 -   [TsCoreTimedExit](#tscoretimedexit)
 -   [TsCoreTimedExitMessage](#tscoretimedexitmessage)
 -   [TsCoreTimedExitSound](#tscoretimedexitsound)
@@ -755,9 +760,11 @@ TsCoreGreenhouse = Dirt, Grass
 
 v2.0.4 以降は `None` も指定できます。`None` は `Back` タイルの `Type` が未設定であることを意味します（例：`Dirt, Grass, None`）。
 
+v2.1.1 以降は `All` を指定できます。Type未設定や独自Typeも含め、すべての床Typeを許可します。`All` のみ大文字・小文字を区別しません。`TsCoreNoFruitTree` の禁止範囲やバニラの障害物・果樹間隔などの制限は引き続き適用されます。
+
 このMap Propertyが存在するLocationは、T's CoreによってGreenhouseとして扱われます。これにより、Stardew Valley本体のGreenhouseと同様の植え付け動作を利用できます。
 
-Fruit Treeについては、`TsCoreGreenhouse` の値がBack Layerの `Type` Tile Propertyに対する許可リストとしても使用されます。Fruit Treeを実際に設置できるのは、Back Layerに指定した `Type` が設定されているTileだけです。
+Fruit Treeについては、`TsCoreGreenhouse` の値がBack Layerの `Type` Tile Propertyに対する許可リストとしても使用されます。`All` を指定しない場合、Fruit Treeの植樹には許可リストのType（または `None`）との一致が必要です。
 
 たとえば:
 
@@ -771,11 +778,21 @@ TsCoreGreenhouse = Dirt
 Type = Dirt
 ```
 
-複数のTypeはカンマ区切りで指定できます。Typeの比較では大文字・小文字を区別します。
+複数のTypeはカンマ区切りで指定できます。個別Typeの比較では大文字・小文字を区別します（`All` を除く）。
 
 この制限はFruit Treeを実際に設置する判定時だけ適用されます。設置プレビューについてはStardew Valley本体のGreenhouse判定を維持します。
 
 また、`Type` が設定されていないTileで直前のTileの足音が残らないよう、これらのLocationでは足音判定前にFootstepの状態をリセットします。
+
+`All` の使用例:
+
+``` text
+TsCoreGreenhouse = All
+TsCoreNoFruitTree = 10 5 15 8
+TsCoreSeasonalTerrainFeatures = T
+```
+
+季節に応じた地形要素の見た目を維持したい場合は [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures) を併用できます。
 
 ### Content Patcherでの例
 
@@ -788,6 +805,163 @@ Type = Dirt
   }
 }
 ```
+
+------------------------------------------------------------------------
+
+## TsCoreSecretWoodsEffects
+
+v2.1.1 以降、バニラの秘密の森（Woods）の視覚的な演出をカスタムMapに適用できます。
+
+``` text
+TsCoreSecretWoodsEffects = T
+```
+
+Map Propertyの型はStringです。`true` / `T` で有効、`false` / `F` / 未設定 / その他の値では無効です（大文字・小文字は区別しません）。この真偽値の書式は、以下の `TsCoreSecretWoodsMusic`、`TsCoreAllowHorseWarp`、`TsCoreSeasonalTerrainFeatures` でも共通です。
+
+- 秘密の森固有の環境光（RGB 150, 120, 50 を基準）と時刻に応じた変化。
+- 浮遊する光の粒と、春・夏・秋の葉っぱの演出。冬は葉っぱのみ生成せず、雨天時は粒と葉っぱを生成しません。
+- Map由来の光源（`Light` Map Propertyなど）の透明度を日没に合わせて調整します。家具などの光源は対象外です。
+- `TsCoreAmbientLight` と併用する場合は秘密の森の環境光が優先されます。
+
+バニラのWoodsに重複適用することはありません。切り株、スライム、石像などのゲーム処理は追加しません。BGMは別のPropertyで設定します。
+
+## TsCoreSecretWoodsMusic
+
+v2.1.1 以降、秘密の森のBGMの選曲動作を再現できます。
+
+``` text
+TsCoreSecretWoodsMusic = T
+```
+
+`Data/Locations` の `Woods` の音楽定義を参照し、選曲・再生・停止はゲーム本体の処理を使用します。対象Mapの旧 `Music` Map Propertyによる選曲も抑制されます。独自の `Music` / `MusicIgnoredInRain` をLocationDataへ定義する必要はありません。BGM以外のLocationDataは変更されません。
+
+バニラの条件では日中に `woodsTheme` が選択され、雨天時や夜間の入場時には再生が抑制されます。すでに再生中のBGMが夜になった瞬間に強制停止するわけではありません。滞在中は再生が続き、Map移動時に停止・切り替えが行われることがあります（バニラ準拠）。他ModによるWoodsの音楽定義の変更も反映されます。
+
+### Content Patcherでの例
+
+``` json
+{
+  "Action": "EditMap",
+  "Target": "Maps/Custom_MyWoods",
+  "MapProperties": {
+    "TsCoreSecretWoodsEffects": "T",
+    "TsCoreSecretWoodsMusic": "T"
+  }
+}
+```
+
+2つのPropertyは独立して使用できます。
+
+## TsCoreAllowHorseWarp
+
+v2.1.1 以降、屋外から屋内へ馬に乗ったままWarpできるようにします。
+
+``` text
+TsCoreAllowHorseWarp = T
+```
+
+**Warp先の屋内Map** に設定します。バニラの降馬判定のみを変更し、馬やプレイヤーの移動・同期には既存処理を使用します。未設定・無効のMap、屋外へのWarp、祭りなどの別の降馬処理には変更を加えません。通路の幅や当たり判定も変更しません。
+
+## TsCoreWaterColor
+
+v2.1.1 以降、水面エフェクト（波）の描画色と透明度倍率を指定できます。屋内・屋外の両方で使用できます。
+
+### 構文
+
+``` text
+TsCoreWaterColor = R G B Opacity
+```
+
+| 項目 | 内容 |
+|---|---|
+| R / G / B | 0～255の整数 |
+| Opacity | 0～1の倍率。小数点は `.` を使用 |
+
+空白区切りのStringで指定します。内部では `new Color(r, g, b) * opacity` を使用し、RGBとアルファ値に倍率を適用します。`0` は波のみを完全に透明化します。未設定・不正な値の場合はバニラの描画色を維持し、不正な値では警告が出力されます。
+
+季節で色が変化することはなく、水面の描画処理だけを変更します。水タイル自体、釣り判定、波のアニメーションは変更しません。
+
+### 屋内Mapでの例
+
+``` text
+indoorWater = T
+TsCoreWaterColor = 50 100 200 0.5
+```
+
+Back Layerの対象Tileにバニラの `Water` Tile Propertyも設定してください。`indoorWater` は屋内で水面エフェクトを有効にするバニラのMap Propertyです。屋外では通常不要です。
+
+### カラー設定例
+
+#### バニラの特殊マップ
+
+| 用途 | 設定値 |
+|---|---|
+| 鉱山20階（通常） | `50 100 200 0.5` |
+| 鉱山60階（氷） | `50 100 200 0.5` |
+| 鉱山100階（溶岩） | `255 0 0 0.8` |
+| 下水道 | `50 205 50 0.75` |
+
+#### バニラの季節別カラー
+
+| 用途 | 設定値 |
+|---|---|
+| 春 | `120 200 255 0.5` |
+| 夏 | `60 240 255 0.5` |
+| 秋 | `255 130 200 0.5` |
+| 冬 | `130 80 255 0.5` |
+
+#### カスタムカラー
+
+| 用途 | 設定値 |
+|---|---|
+| 白 | `255 255 255 0.5` |
+| 水色 | `100 200 255 0.5` |
+| 深青色 | `30 60 180 0.5` |
+| 青緑色 | `50 220 200 0.5` |
+| 緑 | `50 200 100 0.5` |
+| 黄緑 | `150 200 50 0.5` |
+| 紫 | `180 80 255 0.5` |
+| 桃色 | `255 150 200 0.5` |
+| 黄色 | `255 215 50 0.5` |
+| 橙色 | `255 120 30 0.8` |
+| 茶色 | `150 100 50 0.5` |
+| 灰色 | `150 150 150 0.5` |
+
+#### 透明度などの設定例
+
+| 用途 | 設定値 |
+|---|---|
+| 完全透明 | `255 255 255 0` |
+| 薄い白 | `255 255 255 0.25` |
+| 減衰なしの白 | `255 255 255 1.0` |
+| 薄い黒 | `0 0 0 0.2` |
+
+色の見え方は水面テクスチャ、背景Tile、環境光などに依存します。カスタムカラーは調整用の参考値です。
+
+## TsCoreSeasonalTerrainFeatures
+
+v2.1.1 以降、温室としての栽培条件を維持したまま、地形要素をLocationの実際の季節に応じて描画できます。屋内・屋外に対応し、`TsCoreGreenhouse` とは独立したPropertyです。
+
+``` text
+TsCoreSeasonalTerrainFeatures = T
+```
+
+小・大サイズのブッシュ、茶の木、通常の木、果樹、耕した土の季節別描画に対応します。中サイズのブッシュは元から季節対応しており、特殊なブッシュの固有描画は維持します。耕した土の秋の色・冬用テクスチャに対応し、鉱山・火山・浜辺の特殊な土の着色は維持します。作物・牧草の描画は変更しません。
+
+温室判定そのもの、作物の生育条件、果実生成、果樹の植樹制御は変更しません。`TsCoreNoFruitTree` と `TsCoreFruitTreeGround` も引き続き使用できます。
+
+``` json
+{
+  "Action": "EditMap",
+  "Target": "Maps/Custom_MySeasonalGreenhouse",
+  "MapProperties": {
+    "TsCoreGreenhouse": "All",
+    "TsCoreSeasonalTerrainFeatures": "T"
+  }
+}
+```
+
+設定変更後は、木のテクスチャ更新などのためMapに入り直してください。
 
 ------------------------------------------------------------------------
 

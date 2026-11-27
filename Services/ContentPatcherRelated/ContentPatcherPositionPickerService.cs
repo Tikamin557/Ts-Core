@@ -256,6 +256,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
         private static void BeforeContentPatcherFieldAdded(string __1)
         {
             ContentPatcherPsrRoomPresetButtonService.BeforeContentPatcherFieldAdded(__1);
+            ContentPatcherTerrainFeaturesButtonService.BeforeContentPatcherFieldAdded(__1);
             if (IsAddingPickerOption
                 || RegisteringManifest == null
                 || PendingGmcmDefinitions.Count == 0
@@ -284,6 +285,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
         private static void AfterContentPatcherFieldAdded(string __1)
         {
             ContentPatcherPsrRoomPresetButtonService.AfterContentPatcherFieldAdded(__1);
+            ContentPatcherTerrainFeaturesButtonService.AfterContentPatcherFieldAdded(__1);
 
             if (IsAddingPickerOption
                 || RegisteringManifest == null

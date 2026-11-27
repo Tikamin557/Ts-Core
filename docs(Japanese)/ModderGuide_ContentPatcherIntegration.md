@@ -17,6 +17,7 @@
 -   📄 [Notification System](ModderGuide_NotificationSystem.md)
 -   ✅ **Content Patcher Integration** *(現在のページ)*
 -   📄 [Position Picker](ModderGuide_PositionPicker.md)
+-   📄 [Terrain Features](ModderGuide_TerrainFeatures.md)
 -   📄 [Other Features](ModderGuide_OtherFeatures.md)
 
 - 📄 [Custom Flooring](ModderGuide_CustomFlooring.md)
@@ -513,6 +514,7 @@ TsCore/PostRenovationPatches
 TsCore/PsrRoomPresets
 TsCore/PositionPickers
 TsCore/PsrRoomPresetButtons
+TsCore/TerrainFeaturesButtons
 ```
 
 これらのAssetを編集するContent Patcher Content Packを開発する場合は、変更後に次を使用します:
@@ -524,6 +526,8 @@ tscore_cp_reload <ContentPackId>
 対象Content PackのPatchが再読み込みされるため、T's Core専用の別Resource Reload Commandを使用せずに、これらのData Assetへの変更を更新できます。
 
 各Data Assetの詳細については、対応するSystem Guideを参照してください。
+
+`TsCore/TerrainFeaturesButtons`（v2.1.1）はConfigSchemaを追加せずにContent PackのGMCMへ実行ボタンを登録できます。詳細は [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) を参照してください。
 
 ------------------------------------------------------------------------
 

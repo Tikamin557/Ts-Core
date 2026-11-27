@@ -95,6 +95,11 @@ namespace Ts_Core.Services.MapRelated.TsCoreGreenhouse
             if (IsInNoFruitTreeArea(location, tileX, tileY))
                 return false;
 
+            // All はType未設定を含むすべての床Typeを許可します。
+            // 個別のType指定は従来どおり大文字・小文字を区別します。
+            if (allowedTypes.Contains("All", StringComparer.OrdinalIgnoreCase))
+                return true;
+
             string? tileType =
                 location.doesTileHaveProperty(
                     tileX,

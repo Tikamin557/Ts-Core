@@ -356,16 +356,13 @@ namespace Ts_Core.Services.ContentPatcherRelated
                         continue;
 
                     //----------------------------------------
-                    // Config項目がない場合は対象外
+                    // Config項目を取得（地形要素管理ボタンだけのContent Packにも対応）
                     //----------------------------------------
 
                     HashSet<string> configKeys =
                         ContentPatcherConfigReloadService
                             .GetDictionaryKeys(
                                 currentConfig);
-
-                    if (configKeys.Count == 0)
-                        continue;
 
                     //----------------------------------------
                     // ContentPack取得
@@ -394,6 +391,11 @@ namespace Ts_Core.Services.ContentPatcherRelated
                             "UniqueID")
                             ?.ToString()
                         ?? "unknown";
+
+                    bool hasTerrainFeaturesButtons = ContentPatcherTerrainFeaturesButtonService
+                        .HasDefinitionsForContentPack(uniqueId, helper, monitor);
+                    if (configKeys.Count == 0 && !hasTerrainFeaturesButtons)
+                        continue;
 
                     //----------------------------------------
                     // T's Core Option更新
@@ -434,7 +436,8 @@ namespace Ts_Core.Services.ContentPatcherRelated
 
                     if (!hasFilteredConfig
                         && !hasPositionPickers
-                        && !hasPsrRoomPresetButtons)
+                        && !hasPsrRoomPresetButtons
+                        && !hasTerrainFeaturesButtons)
                     {
                         continue;
                     }
@@ -549,8 +552,11 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 }
 
                 //----------------------------------------
-                // 旧Configキー保存
+                // 旧Configキーと地形要素管理ボタンの有無を保存
                 //----------------------------------------
+
+                bool hadTerrainFeaturesButtons = ContentPatcherTerrainFeaturesButtonService
+                    .HasDefinitionsForContentPack(contentPackId, helper, monitor);
 
                 HashSet<string> oldConfigKeys =
                     ContentPatcherConfigReloadService
@@ -658,6 +664,17 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 ReloadPatches(
                     contentPackId,
                     monitor);
+
+                // Patch再読込後の定義を使用して、対象Content Packのボタンを再登録します。
+                helper.GameContent.InvalidateCache(TerrainFeaturesButtonDataService.AssetName);
+                if (hadTerrainFeaturesButtons || ContentPatcherTerrainFeaturesButtonService
+                    .HasDefinitionsForContentPack(contentPackId, helper, monitor))
+                {
+                    object filteredConfig = ContentPatcherConfigMenuFilterService.CreateFilteredConfig(
+                        currentConfig, rawContentPack, helper, monitor);
+                    ContentPatcherConfigReloadService.RefreshConfigMenuOnly(contentPatcherMod!, contentPack,
+                        rawContentPack, currentConfig, filteredConfig, helper, monitor);
+                }
 
                 //----------------------------------------
                 // カスタム床材アイテム画像の再生成

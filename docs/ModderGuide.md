@@ -80,6 +80,7 @@ T's Core currently provides the following systems.
 | Notification System | Provides customizable on-screen notifications and Notification Themes. |
 | Content Patcher Integration | Provides additional Content Patcher development and configuration features. |
 | Position Picker | Lets Content Packs add GMCM buttons for selecting X/Y coordinates directly on a map. |
+| Terrain Features Management | Player menu and Content Pack GMCM buttons for Reset, Clear, and Generate operations on selected locations and features. |
 | Mod Conflict Warnings | Detects incompatible combinations of loaded mods and displays startup warnings. |
 | Post Renovation Patch | Applies data-driven map patches after FarmHouse renovations and other runtime FarmHouse layout changes. |
 | Polyamory Sweet Rooms Integration | Allows supported Farmhouse mods to provide configurable spouse room presets for Polyamory Sweet Rooms. |
@@ -116,6 +117,7 @@ Custom definitions can be registered for:
 - Position Picker definitions
 - Mod Conflict Warning definitions
 - Polyamory Sweet Rooms GMCM buttons
+- Terrain Features management GMCM buttons (`TsCore/TerrainFeaturesButtons`)
 
 BigCraftable Extensions registered through `TsCore/BigCraftableExtension` can add configurable interactions, collision sizes, textures, animations, effects, lights, and other optional behavior to BigCraftables.
 
@@ -252,3 +254,9 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - [Custom Furniture](ModderGuide_CustomFurniture.md): fish tanks, texture variants, notifications, preview textures, FitInMenu, MenuLabel, reset controls, and wider descriptions.
 - [Migration System](ModderGuide_MigrationSystem.md): comma-separated old IDs and fish tank migration with contents.
 - Fixed furniture variant copying, Better Crafting recipe page buttons within the game menu, and wallpaper/flooring restoration when loading directly inside a decoratable greenhouse or cellar.
+
+## What changed in v2.1.1
+
+- [Map Properties](ModderGuide_MapProperties.md): added `TsCoreSecretWoodsEffects` (visual effects), `TsCoreSecretWoodsMusic` (music), `TsCoreAllowHorseWarp` (mounted indoor warps), `TsCoreWaterColor` (wave color and opacity), and `TsCoreSeasonalTerrainFeatures` (seasonal terrain visuals without changing growing conditions).
+- `TsCoreGreenhouse` now accepts `All` to allow every ground tile type for fruit tree planting.
+- [Terrain Features Management](ModderGuide_TerrainFeatures.md): `TsCore/TerrainFeaturesButtons` adds Content Pack GMCM buttons for multiple locations and targets, with confirmation and localized location display names.
