@@ -57,6 +57,9 @@ T's Core also includes optional convenience features for players, including a cu
   - GMCM translations refreshed when the game language changes
 - Custom Flooring (`TsCore/CustomFlooring`) with selectable texture variants, optional preview UI, random textures, animations, and sounds
 - Custom Recipe Pages (`TsCore/CustomRecipePages`) for crafting/cooking recipes, including Better Crafting integration
+- Daily spawning and additional drops for breakable Objects (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`), with weighted choices, limits, and seasonal weeds
+- `TsCoreTimeChanged` trigger for actions on in-game time changes
+- Selective conversion of missing-location warnings to TRACE for intentionally retired Locations (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free crafting and cooking recipes with optional ingredient-section text or hiding
 - Custom Data Assets for registering definitions through Content Patcher
 - Mod Conflict Warnings for detecting incompatible installed mod combinations at startup
@@ -97,6 +100,9 @@ The Modder Guide covers:
 - BigCraftable Extension
 - Custom Flooring
 - Custom Recipe Pages
+- [Custom Objects — Spawns and Drops](docs/ModderGuide_CustomObjects.md)
+- [TsCoreTimeChanged](docs/ModderGuide_OtherFeatures.md#tscoretimechanged)
+- [Ignore Missing Location Warnings](docs/ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 - Ingredient-Free Recipes
 - Dialogue System
 - [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TVs, fish tanks, and appearance variants
@@ -111,11 +117,13 @@ The Modder Guide covers:
 - Other Features, including custom Tile Actions and Game State Queries
 - Debug and reload commands
 
-T's Core provides custom Data Assets which allow Content Patcher packs to register Warp Providers, Building Providers, BigCraftable Extensions, Dialogues, Notification Themes, migration definitions, Post Renovation Patches, and Polyamory Sweet Rooms spouse room presets, as well as Mod Conflict Warnings, without writing C# code.
+T's Core provides custom Data Assets which allow Content Patcher packs to register Warp Providers, Building Providers, BigCraftable Extensions, Dialogues, Notification Themes, migration definitions, Post Renovation Patches, and Polyamory Sweet Rooms spouse room presets, as well as Mod Conflict Warnings, without writing C# code. Custom Object spawn/drop definitions and retired Location warning settings can also be registered through Content Patcher.
 
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.2: [Custom Objects](docs/ModderGuide_CustomObjects.md) for daily breakable Object spawning and additional drops; [TsCoreTimeChanged](docs/ModderGuide_OtherFeatures.md#tscoretimechanged); [IgnoreMissingLocationWarnings](docs/ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings); compatibility fixes for Mod Name Tooltip with Better Crafting, and PublicAccessTV.
 
 New in v2.1.1: [Map Properties](docs/ModderGuide_MapProperties.md) for Secret Woods effects and music, mounted indoor warps, water colors, seasonal terrain visuals, and all-type fruit tree planting; [Terrain Features Management](docs/ModderGuide_TerrainFeatures.md) GMCM operation buttons with localized location names.
 

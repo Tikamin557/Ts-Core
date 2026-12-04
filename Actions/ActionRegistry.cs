@@ -79,6 +79,13 @@ namespace Ts_Core.Actions
             TriggerActionManager.RegisterAction(
                 "TsCoreNotification",
                 NotificationAction.Run);
+
+            //----------------------------------------
+            // Trigger登録
+            //----------------------------------------
+
+            TriggerActionManager.RegisterTrigger(
+                "TsCoreTimeChanged");
         }
 
         //----------------------------------------

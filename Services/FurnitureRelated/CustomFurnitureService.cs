@@ -105,9 +105,25 @@ namespace Ts_Core.Services.FurnitureRelated
                 var isTable = AccessTools.Method(typeof(Furniture), nameof(Furniture.IsTable));
                 if (isTable != null)
                     harmony.Patch(isTable, postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterIsTable)));
-                var tvAction = AccessTools.Method(typeof(TV), nameof(TV.checkForAction));
-                if (tvAction != null)
-                    harmony.Patch(tvAction, prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeTvAction)));
+                // PublicAccessTVはEntryで番組選択ダイアログにパッチを適用します。
+                // TV操作のパッチだけを後から適用し、先にバニラ呼び出しがコンパイルされることによる競合を回避します。
+                if (helper.ModRegistry.IsLoaded("JohnPeters.PublicAccessTV"))
+                    helper.Events.GameLoop.GameLaunched += OnGameLaunched;
+                else
+                    PatchTvAction(harmony);
+
+                void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+                {
+                    helper.Events.GameLoop.GameLaunched -= OnGameLaunched;
+                    try
+                    {
+                        PatchTvAction(harmony);
+                    }
+                    catch (Exception ex)
+                    {
+                        monitor.Log($"CustomFurniture: TV interaction patch failed: {ex}", LogLevel.Error);
+                    }
+                }
                 // 家具のheldObject描画座標を指定タイルの中央へ移動します。
                 var furnitureDraw = AccessTools.Method(typeof(Furniture), nameof(Furniture.draw),
                     new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) });
@@ -205,6 +221,14 @@ namespace Ts_Core.Services.FurnitureRelated
             {
                 monitor.Log($"CustomFurniture initialization failed: {ex}", LogLevel.Error);
             }
+        }
+
+        /// <summary>カスタムTVのテーブル操作に必要なパッチを適用します。</summary>
+        private static void PatchTvAction(Harmony harmony)
+        {
+            var tvAction = AccessTools.Method(typeof(TV), nameof(TV.checkForAction));
+            if (tvAction != null)
+                harmony.Patch(tvAction, prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeTvAction)));
         }
 
         private static void Warn(string id, string message)

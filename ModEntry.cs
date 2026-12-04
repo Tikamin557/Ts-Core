@@ -1,6 +1,8 @@
 ﻿using HarmonyLib;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Triggers;
 using Ts_Core.Actions;
 using Ts_Core.Api;
 using Ts_Core.Debug;
@@ -9,6 +11,7 @@ using Ts_Core.Interfaces;
 using Ts_Core.Models;
 using Ts_Core.Patches;
 using Ts_Core.Patches.BigCraftableRelated;
+using Ts_Core.Patches.ObjectRelated;
 using Ts_Core.Providers;
 using Ts_Core.Services;
 using Ts_Core.Services.BigCraftableRelated;
@@ -37,6 +40,7 @@ using Ts_Core.Services.MapRelated.TsCoreSecretWoodsMusic;
 using Ts_Core.Services.MapRelated.TsCoreWaterColor;
 using Ts_Core.Services.Migration;
 using Ts_Core.Services.Notification;
+using Ts_Core.Services.ObjectRelated;
 using Ts_Core.Services.PolyamorySweetRoomsRelated;
 using Ts_Core.Services.Relationship;
 using Ts_Core.Services.ScreenshotRelated;
@@ -132,6 +136,13 @@ namespace Ts_Core
             //----------------------------------------
             // Harmonyパッチ
             //----------------------------------------
+
+            // 廃止済みロケーションの読み込み警告をTRACEに変更
+            MissingLocationWarningPatch.Apply(harmony, helper, Monitor);
+
+            // Custom Object Drops
+            CustomObjectDropService.Initialize(helper, Monitor);
+            CustomObjectDropPatch.Apply(harmony, Monitor);
 
             // Cellar内でバニラの壁紙・床材アイテムを使用可能にします。
             TsCoreDecoratableCellarItemPatch.Apply(harmony, Monitor);
@@ -658,6 +669,9 @@ namespace Ts_Core
             helper.Events.GameLoop.DayStarted
                 += BigCraftableSleepActionService.OnDayStarted;
 
+            // Custom Object Spawns
+            CustomObjectSpawnService.Initialize(helper, Monitor);
+
             // GMCM初期更新用
             helper.Events.GameLoop.UpdateTicked
                 += OnUpdateTicked;
@@ -727,6 +741,18 @@ namespace Ts_Core
             // Migration
             helper.Events.Content.AssetRequested
                 += MigrationDataService.OnAssetRequested;
+
+            // Ignore Missing Location Warnings
+            helper.Events.Content.AssetRequested
+                += MissingLocationWarningDataService.OnAssetRequested;
+
+            // Custom Object Spawns
+            helper.Events.Content.AssetRequested
+                += CustomObjectSpawnDataService.OnAssetRequested;
+
+            // Custom Object Drops
+            helper.Events.Content.AssetRequested
+                += CustomObjectDropDataService.OnAssetRequested;
 
             // Warp Providers
             helper.Events.Content.AssetRequested
@@ -1070,6 +1096,19 @@ namespace Ts_Core
         {
             BuildingLightService
                 .UpdateLights();
+
+            //----------------------------------------
+            // TsCoreTimeChanged Trigger
+            //----------------------------------------
+
+            // 各プレイヤーの画面で実行し、HostOnlyの判定はゲーム側に任せる。
+            if (Context.IsWorldReady)
+            {
+                TriggerActionManager.Raise(
+                    "TsCoreTimeChanged",
+                    location: Game1.currentLocation,
+                    player: Game1.player);
+            }
         }
 
         //----------------------------------------

@@ -85,6 +85,12 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Custom Recipe Pages                       `TsCore/CustomRecipePages` によるクラフト・料理の専用レシピページとBetter Crafting対応。
 
+  Custom Objects                             `TsCore/CustomObjectSpawns`・`TsCore/CustomObjectDrops` による破壊可能Objectの毎日の生成・追加ドロップ。
+
+  Ignore Missing Location Warnings           明示的に指定した廃止済みLocationの警告をTRACEへ変更します。
+
+  Custom Triggers                            `TsCoreTimeChanged` によるゲーム内時刻変更時のTrigger Action。
+
   Ingredient-Free Recipes                   クラフト・料理の必要素材を0にし、材料欄の表示を選択。
 
   Dialogue System                            条件、選択肢、Action、Dialogueの連結などの任意機能に対応した、データ駆動型のカスタムDialogueを追加します。
@@ -139,6 +145,8 @@ Query、Map Property、各種連携機能、カスタムData Assetを使用で�
 -   BigCraftable Extension
 -   Custom Flooring定義
 -   Custom Recipe Pages定義
+-   Custom Object生成・追加ドロップ定義（`TsCore/CustomObjectSpawns`、`TsCore/CustomObjectDrops`）
+-   廃止済みLocationの警告設定（`TsCore/IgnoreMissingLocationWarnings`）
 -   素材不要レシピのマーカー
 -   Dialogue
 -   Post Renovation Patch
@@ -153,6 +161,8 @@ Extensionでは、BigCraftableへ設定可能なインタラクション、当�
 
 `TsCore/Dialogues` を通して登録したDialogueは、`TsCoreDialogue`
 を使用してMapのTile ActionやTouch Actionから表示できます。
+
+`TsCoreTimeChanged` を `Data/TriggerActions` で使用するとゲーム内時刻変更時にActionを実行できます。詳細は [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged) を参照してください。
 
 T's Coreでは、ゲームプレイ上の追加動作や条件に使用できるカスタムTile
 ActionとGame State
@@ -250,6 +260,9 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 -   [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
 -   [Custom Flooring](ModderGuide_CustomFlooring.md)
 -   [Custom Recipe Pages](ModderGuide_CustomRecipePages.md)
+-   [Custom Objects（生成・追加ドロップ）](ModderGuide_CustomObjects.md)
+-   [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged)
+-   [Ignore Missing Location Warnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 -   [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 -   [Dialogue System](ModderGuide_DialogueSystem.md)
 -   [Custom Furniture](ModderGuide_CustomFurniture.md)
@@ -320,3 +333,10 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [Map Properties](ModderGuide_MapProperties.md)：`TsCoreSecretWoodsEffects`（秘密の森の視覚演出）、`TsCoreSecretWoodsMusic`（BGM）、`TsCoreAllowHorseWarp`（騎乗したまま屋内へWarp）、`TsCoreWaterColor`（水面色・透明度）、`TsCoreSeasonalTerrainFeatures`（栽培条件を維持した季節別描画）を追加。
 - `TsCoreGreenhouse` の許可Typeに `All` を追加。
 - [Terrain Features](ModderGuide_TerrainFeatures.md)：`TsCore/TerrainFeaturesButtons` によるContent Pack独自のGMCMボタン、複数Location・対象項目、確認画面、翻訳されたLocation表示名に対応。
+
+## v2.1.2 の追加・変更点
+
+- [Custom Objects](ModderGuide_CustomObjects.md)：`TsCore/CustomObjectSpawns` による破壊可能Objectの毎日の生成（ウェイトによる生成数、範囲、Type、現存数上限）、`TsCore/CustomObjectDrops` による破壊時のウェイト抽選追加ドロップ。個別名称・グループ名称と雑草の季節別生成に対応。
+- [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged)：ゲーム内時刻変更時のカスタムTriggerを追加。
+- [IgnoreMissingLocationWarnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)：指定した廃止済みLocationの警告だけをTRACEへ変更。セーブ読み込み処理には影響しません。
+- Mod Name TooltipとBetter Craftingの読み込み順序に依存するツールチップパッチの競合、およびPublicAccessTVの追加番組が表示されなくなる問題を修正しました。詳細は [Compatibility and Game Fixes](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes) を参照してください。

@@ -142,3 +142,7 @@ This assumes a 48 × 64 source rectangle and two layered variants, requiring 96 
 ## Related guide
 
 To replace older furniture IDs in existing saves, see [Migration System — Furniture Migration](ModderGuide_MigrationSystem.md#furniture-migration-v207).
+
+## v2.1.2 PublicAccessTV Compatibility
+
+Fixed an issue preventing PublicAccessTV's added TV channels from appearing. The Custom Furniture definitions and existing TV interactions are unchanged. See [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes).

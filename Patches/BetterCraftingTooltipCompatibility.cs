@@ -62,16 +62,28 @@ namespace Ts_Core.Patches
                 return;
             }
             translations = translationHelper;
-            MethodInfo patch = AccessTools.Method(typeof(BetterCraftingTooltipCompatibility), nameof(TooltipPostfix))!
-                .MakeGenericMethod(tooltip.ReturnType);
             try
             {
-                harmony.Patch(tooltip, postfix: new HarmonyMethod(patch));
+                // 閉じたジェネリックメソッドを直接登録すると、他Modによる再パッチ時に
+                // Harmonyがメタデータトークンから復元した際、型引数が失われることがあります。
+                // 非ジェネリックのファクトリーを登録し、再構築のたびに型を確定します。
+                MethodInfo factory = AccessTools.Method(typeof(BetterCraftingTooltipCompatibility), nameof(TooltipPostfixFactory))!;
+                harmony.Patch(tooltip, postfix: new HarmonyMethod(factory));
             }
             catch (Exception ex)
             {
                 monitor.Log($"[Better Crafting tooltip] Patch registration failed: {ex}", LogLevel.Warn);
             }
+        }
+
+        /// <summary>
+        /// Harmonyのパッチファクトリーとして、対象メソッドの戻り値型に合うPostfixを取得します。
+        /// 他Modによるパッチの追加・削除時にも、Harmonyがこのメソッドを再呼び出します。
+        /// </summary>
+        private static MethodInfo TooltipPostfixFactory(MethodBase original)
+        {
+            return AccessTools.Method(typeof(BetterCraftingTooltipCompatibility), nameof(TooltipPostfix))!
+                .MakeGenericMethod(((MethodInfo)original).ReturnType);
         }
 
         /// <summary>

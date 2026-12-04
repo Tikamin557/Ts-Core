@@ -12,6 +12,7 @@
 -   📄 [Map Properties](ModderGuide_MapProperties.md)
 -   📄 [Building Services](ModderGuide_BuildingServices.md)
 -   📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+-   📄 [Custom Objects](ModderGuide_CustomObjects.md)
 -   📄 [Dialogue System](ModderGuide_DialogueSystem.md)
 -   📄 [Migration System](ModderGuide_MigrationSystem.md)
 -   📄 [Notification System](ModderGuide_NotificationSystem.md)
@@ -42,6 +43,8 @@
     -   [TsCore_Sleep Remove](#tscore_sleep-remove)
 -   [Game State Queries](#game-state-queries)
     -   [TsCore_LOCATION_CATEGORY](#tscore_location_category)
+-   [TsCoreTimeChanged](#tscoretimechanged)
+-   [IgnoreMissingLocationWarnings](#ignoremissinglocationwarnings)
 -   [Compatibility and Game Fixes](#compatibility-and-game-fixes)
 -   [Notes](#notes)
 
@@ -247,6 +250,96 @@ TsCore_LOCATION_CATEGORY Target Dungeon
 
 ------------------------------------------------------------------------
 
+<a id="tscoretimechanged"></a>
+
+# TsCoreTimeChanged (v2.1.2)
+
+`TsCoreTimeChanged` は `Data/TriggerActions` で使用するカスタムTriggerです。セーブを読み込んでいる状態でSMAPIの `TimeChanged` イベントが発生した際（通常はゲーム内時刻が10分進むごと）に実行されます。現在のプレイヤーとLocationがTriggerのContextとして渡されます。画面分割マルチプレイを含め各プレイヤー・画面で実行されるため、ホストだけで実行する必要があるActionではバニラの `HostOnly: true` を指定してください。
+
+`Condition`、`Actions`、`MarkActionApplied` などはバニラのTrigger Actionと同じ書式です。繰り返し実行する場合は `MarkActionApplied` を `false` にします。Trigger自体の実行にはContent Patcherの `Update: OnTimeChange` は不要です。これはパッチの更新指定であり、Trigger Actionを実行するものではありません。
+
+## 使用例：次の時刻変更までDialogueを一度だけ表示する
+
+`TsCore/Dialogues` にDialogueを登録し、プレイヤーごとの受信済みメールフラグを使用します。Content Packのi18nファイルに `ReturnMessage` を定義してください。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/Dialogues",
+    "Entries": {
+        "Example.Mod_ReturnMessage": {
+            "Text": "{{i18n:ReturnMessage}}",
+            "Condition": "!PLAYER_HAS_MAIL Current Example.Mod_ReturnMessage_Shown Received",
+            "AfterActions": [
+                "AddMail Current Example.Mod_ReturnMessage_Shown Received"
+            ]
+        }
+    }
+}
+```
+
+メッセージを表示するタイルのBackレイヤーに以下のタイルプロパティを設定します。
+
+```text
+TouchAction = TsCoreDialogue Example.Mod_ReturnMessage
+```
+
+Dialogueを閉じると `AfterActions` で受信済みメールフラグが追加されます（実際の手紙は届きません）。フラグがある場合は `Condition` が成立せず、`FailText` を指定していないのでDialogueは表示されません。詳細は [Dialogue System](ModderGuide_DialogueSystem.md) を参照してください。
+
+`Data/TriggerActions` にリセット処理を登録します。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "Data/TriggerActions",
+    "Entries": {
+        "Example.Mod_ReturnMessage_Reset": {
+            "Id": "Example.Mod_ReturnMessage_Reset",
+            "Trigger": "DayStarted TsCoreTimeChanged",
+            "Condition": "PLAYER_HAS_MAIL Current Example.Mod_ReturnMessage_Shown Received",
+            "Actions": [
+                "RemoveMail Current Example.Mod_ReturnMessage_Shown Received"
+            ],
+            "MarkActionApplied": false
+        }
+    }
+}
+```
+
+次にゲーム内時刻が変化した際にフラグを削除します。`DayStarted` を併記することで翌日まで残ったフラグも削除できます。実時間のクールダウンやDialogueを閉じてからゲーム内時間で必ず10分経過するという意味ではありません。次のTrigger実行後に再度メッセージを表示できます。例のIDは自分のContent Pack固有のIDに置き換えてください。
+
+------------------------------------------------------------------------
+
+<a id="ignoremissinglocationwarnings"></a>
+
+# IgnoreMissingLocationWarnings (v2.1.2)
+
+既存セーブに保存されているLocationが現在存在せず、移行先も見つからない場合、Stardew Valleyは通常 `Ignored unknown location '...' in save data.` という警告を出力します。意図的に廃止したLocation（イベント再生用のダミーマップなど）については、`TsCore/IgnoreMissingLocationWarnings` でその警告だけをT's CoreのTRACEログに変更できます。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/IgnoreMissingLocationWarnings",
+    "Entries": {
+        "Custom_ExampleMod_OldEventMap": true
+    }
+}
+```
+
+Data AssetはLocation内部名（`string`）をキー、真偽値（`bool`）を値とする辞書です。セーブに保存されている正確なLocation名（`NameOrUniqueName`、大文字・小文字を区別）を指定します。Map Assetのパスや翻訳された名称ではありません。複数登録可能です。`true` で該当WARNをTRACEへ変更し、`false` または未登録の場合はバニラのWARNを維持します。部分一致やワイルドカードは使用できません。
+
+TRACEログの例（元の警告に追加情報がある場合は保持します）：
+
+```text
+[T's Core] Ignored retired location 'Custom_ExampleMod_OldEventMap' in save data.
+```
+
+通常のSMAPIコンソールには表示されず、ログファイルには記録されます。セーブの読み込み・Location移行・保存処理は変更しません。現存するLocationは通常どおり読み込まれ、`FormerLocationNames` の移行処理にも影響しません。設定を取得できない場合やゲーム側のコード変更等で警告パッチを適用できない場合は、バニラの警告を維持します。
+
+> **重要：** 保存データが不要になった、意図的に廃止したLocationだけを登録してください。消失したLocationやそのアイテムを復元する機能ではありません。導入ミスなどによる想定外のLocation消失の警告を隠す目的には使用しないでください。セーブの読み込み時点で定義を取得できるよう、例えば条件のない `EditData` パッチで登録します。
+
+------------------------------------------------------------------------
+
 <a id="compatibility-and-game-fixes"></a>
 
 # Compatibility and Game Fixes
@@ -286,6 +379,14 @@ T's Coreは、その位置がVanillaのタイル状態ではない場合に既�
 Content Patcherから読み込まれたカスタム配偶者部屋では、通常の `indoor` の窓タイルを使用していても、配偶者部屋のMap Override処理によって別のTileSheet IDが割り当てられる場合があります。その結果、Stardew Valley標準の `DayTiles`、`NightTiles`、`WindowLight` による窓の昼夜切り替えが正しく生成・維持されないことがあります。
 
 T's Coreは、このような配偶者部屋の窓でもStardew Valley標準の昼夜切り替え処理を利用できるよう補正します。また、すでに夜または雨天の状態でカスタム配偶者部屋が再読み込みされた場合は、夜用タイル状態を再適用します。
+
+## Mod Name Tooltip・Better Crafting互換性修正 (v2.1.2)
+
+Mod Name TooltipとT's Coreを併用する場合に、Modの読み込み順序によってBetter CraftingのレシピツールチップへのHarmonyパッチ適用が失敗する問題を修正しました。素材不要レシピの表示仕様は変わりません。Content Packの定義やModの読み込み順序を変更する必要はありません。詳細は [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md) を参照してください。
+
+## PublicAccessTV互換性修正 (v2.1.2)
+
+PublicAccessTVによる追加番組がTVの番組選択メニューに表示されなくなる問題を修正しました。PublicAccessTVが導入されている場合は、T's CoreのカスタムTV操作用パッチのみをMod初期化時ではなく `GameLaunched` 時に適用します。未導入の場合は従来の適用タイミングを維持します。Content Packの変更は不要です。詳細は [Custom Furniture](ModderGuide_CustomFurniture.md) を参照してください。
 
 ------------------------------------------------------------------------
 

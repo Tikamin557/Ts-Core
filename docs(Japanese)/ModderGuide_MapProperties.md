@@ -13,6 +13,7 @@ Patcher向けに提供している公開機能の使用方法を説明します�
 -   ✅ **Map Properties** *(現在のページ)*
 -   📄 [Building Services](ModderGuide_BuildingServices.md)
 -   📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+-   📄 [Custom Objects](ModderGuide_CustomObjects.md)
 -   📄 [Dialogue System](ModderGuide_DialogueSystem.md)
 -   📄 [Migration System](ModderGuide_MigrationSystem.md)
 -   📄 [Notification System](ModderGuide_NotificationSystem.md)

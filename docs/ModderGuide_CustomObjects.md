@@ -1,0 +1,340 @@
+# Custom Objects — Spawns and Drops (v2.1.2)
+
+← [Modder Guide](ModderGuide.md) | [README](../README.md)
+
+T's Core 2.1.2 provides two Content Patcher Data Assets for breakable Objects:
+
+- `TsCore/CustomObjectSpawns`: daily spawning of breakable Objects in configurable areas.
+- `TsCore/CustomObjectDrops`: additional item drops when supported Objects are destroyed.
+
+The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. Require T's Core v2.1.2 or later in your Content Pack's manifest.
+
+## Contents
+
+- [CustomObjectSpawns](#customobjectspawns)
+- [CustomObjectDrops](#customobjectdrops)
+- [Supported Object names](#supported-object-names)
+- [Seasonal weeds](#seasonal-weeds)
+
+<a id="customobjectspawns"></a>
+
+## CustomObjectSpawns
+
+At the start of each day, after Content Patcher's normal daily updates, T's Core processes the current definitions. Only the host's primary screen performs spawning in multiplayer. Existing Objects are not removed or replaced by this system.
+
+### Content Patcher registration example
+
+Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file). Replace the example entry ID, internal Location name, and coordinates with those for your own mod. Entry IDs should be unique across Content Packs.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_RiverSpawns": {
+            "Location": "Custom_ExampleRiver",
+            "MaxCount": 20,
+            "Areas": [
+                {
+                    "StartX": 10,
+                    "StartY": 5,
+                    "EndX": 20,
+                    "EndY": 12,
+                    "AllowedTileTypes": [
+                        "Dirt",
+                        "Grass"
+                    ],
+                    "MaxCount": 12,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 0,
+                            "Weight": 20
+                        },
+                        {
+                            "Amount": 2,
+                            "Weight": 50
+                        },
+                        {
+                            "Amount": 4,
+                            "Weight": 30
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "Stone",
+                            "Weight": 60
+                        },
+                        {
+                            "Item": "ClayNode",
+                            "Weight": 25,
+                            "MaxCount": 4
+                        },
+                        {
+                            "Item": "Weeds",
+                            "Weight": 15
+                        }
+                    ]
+                },
+                {
+                    "StartX": 22,
+                    "StartY": 5,
+                    "EndX": 26,
+                    "EndY": 10,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "MaxCount": 8,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 2
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "Twig"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+### Definition properties
+
+| Property | Default | Description |
+|---|---|---|
+| `Location` | Required | Internal name of the target Location, not the map asset path or translated display name. |
+| `MaxCount` | Unlimited | Maximum number of existing Objects whose IDs match any valid `Items` entry in this definition, across the entire Location (including outside the defined areas). |
+| `Areas` | Required | One or more area definitions, processed in list order. |
+
+### Area properties (`Areas`)
+
+| Property | Default | Description |
+|---|---|---|
+| `StartX`, `StartY`, `EndX`, `EndY` | Entire Back layer | Inclusive rectangular tile coordinates. Specify all four or omit all four. Bounds are clipped to the map; reversed or empty areas are ignored. |
+| `AllowedTileTypes` | All | List of allowed `Type` values on the Back layer. `All` allows any Type; `None` allows a missing Type. Omitted or `null` means all Types; an empty list permits none. Type values are case-sensitive except `All`. |
+| `MaxCount` | Unlimited | Maximum combined count of matching Objects within this area. |
+| `SpawnAmounts` | Required | Weighted choices for how many new Objects to attempt to spawn each day. |
+| `Items` | Required | Weighted choices for the Object to spawn, selected separately for each new Object. |
+
+### Spawn amount and Item properties
+
+| List | Property | Default | Description |
+|---|---|---|---|
+| `SpawnAmounts` | `Amount` | `0` | Non-negative number of new Objects to attempt to spawn; `0` means no spawning for the area that day. |
+| `SpawnAmounts` | `Weight` | `1` | Relative selection weight. |
+| `Items` | `Item` | Required | Supported individual or group name from the [Object name list](#supported-object-names), not a QualifiedItemId. |
+| `Items` | `Weight` | `1` | Relative selection weight for the name (not for each ID in the group). |
+| `Items` | `MaxCount` | Unlimited | Maximum combined existing count of all IDs belonging to this name within the area. |
+
+Weights must be finite and non-negative; `0` excludes a choice from selection. The sum does not need to be 100. For example, `SpawnAmounts` weights 20/50/30 in the sample give a 20% chance of no new Objects, a 50% chance of attempting two, and a 30% chance of attempting four. At least one eligible positive-weight choice is needed. Group variants are chosen uniformly from the eligible IDs after the name is selected. Duplicate Item names within an area are ignored after the first accepted name.
+
+`MaxCount` limits the existing matching Objects, not the daily spawn amount. Omit it (or use `null`) for no limit; `0` prevents additional spawning for that scope. Existing Objects of matching IDs count regardless of origin or season. For each definition, overlapping areas and overlapping individual/group names are counted without duplicating physical Objects and all applicable limits are respected; separate definition entries are processed independently. Reaching a limit does not remove any existing Objects. The actual spawn count can be lower than the selected amount when there are not enough eligible tiles or Items.
+
+### Eligible tiles
+
+A tile must have a tile on `Back`. Additional `Back` layers with a numeric suffix (such as `Back2` or `Back-1`) are allowed, but a tile on any other layer (including `Buildings`, `Front`, or `AlwaysFront`) blocks spawning. The Back Type filter also applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. This is not a general item-placement system: only the registered breakable stone, weed and twig Object types are accepted, subject to runtime validation. Trees, stumps/logs and boulders represented by TerrainFeatures or ResourceClumps are not supported.
+
+<a id="customobjectdrops"></a>
+
+## CustomObjectDrops
+
+Use this asset to add extra item drops to supported breakable Objects. It does not replace or disable the vanilla drop logic, and it is not limited to Objects registered in `CustomObjectSpawns`.
+
+### Content Patcher registration example
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectDrops",
+    "Entries": {
+        "Example.Mod_ClayNodeDrops": {
+            "Location": "Custom_ExampleRiver",
+            "Object": "ClayNode",
+            "Areas": [
+                {
+                    "StartX": 10,
+                    "StartY": 5,
+                    "EndX": 20,
+                    "EndY": 12
+                }
+            ],
+            "DropOptions": [
+                {
+                    "Amount": 0,
+                    "Weight": 60
+                },
+                {
+                    "ItemId": "(O)330",
+                    "Amount": 1,
+                    "Weight": 30
+                },
+                {
+                    "ItemId": "(O)330",
+                    "Amount": 2,
+                    "Weight": 10
+                }
+            ]
+        }
+    }
+}
+```
+
+This adds a 30% chance of one extra Clay (`(O)330`) and a 10% chance of two extra Clay when a `ClayNode` is destroyed in the specified area, with a 60% chance of no extra drop. Normal drops still apply.
+
+### Definition properties
+
+| Property | Default | Description |
+|---|---|---|
+| `Location` | All Locations | Optional internal Location name (Name or NameOrUniqueName, case-insensitive). |
+| `Object` | Required | Supported individual or group name, not a QualifiedItemId. A group matches all of its eligible IDs regardless of season. |
+| `Areas` | Entire Location | Optional list of inclusive rectangles, using `StartX`, `StartY`, `EndX`, `EndY`. Each rectangle requires all four coordinates, with each start coordinate less than or equal to its end coordinate. An empty list matches no tiles. |
+| `DropOptions` | Required | Weighted choices for additional drops. One choice is drawn per matching definition per destruction. |
+
+### Drop option properties (`DropOptions`)
+
+| Property | Default | Description |
+|---|---|---|
+| `ItemId` | Required when `Amount` > 0 | Valid item ID (a QualifiedItemId is recommended). Unlike `Object`, this is the actual item to drop, not a supported Object name. |
+| `Amount` | `1` | Non-negative item count. `0` means no extra drop and does not require `ItemId`. |
+| `Weight` | `1` | Finite, non-negative relative weight; `0` excludes the choice. |
+
+Each matching definition is rolled independently, so multiple definitions can add drops for the same Object. Overlapping rectangles within one definition do not produce multiple rolls. Invalid choices are ignored; positive-weight valid choices are normalized. Items appear as normal item debris at the destroyed Object's tile, split into valid stack sizes as needed.
+
+Supported destruction paths are the vanilla stone/node destruction handler, successful tool destruction of weeds/twigs, and supported Objects actually destroyed by explosions. Ordinary pickup, removal from the map without destruction, and ResourceClump removal are not drop triggers. In multiplayer the system uses the responsible local player for normal destruction and the authoritative explosion processing path to avoid duplicate drops; the host handles vanilla placed-bomb explosions.
+
+<a id="supported-object-names"></a>
+
+## Supported Object names
+
+Use the following **T's Core names** for `Items[].Item` and `Object`. They are case-insensitive; they are not translated display names or arbitrary item IDs. The IDs in the tables are reference information. Every resolved ID is checked against current game data to ensure it represents a supported breakable stone, weed, or twig Object. Unsupported or unavailable IDs are skipped. Calico Egg nodes are excluded.
+
+### Individual names
+
+| Name | QualifiedItemId |
+|---|---|
+| `ClayNode` | `(O)818` |
+| `CopperNode` | `(O)751` |
+| `IronNode` | `(O)290` |
+| `GoldNode` | `(O)764` |
+| `IridiumNode` | `(O)765` |
+| `RadioactiveNode` | `(O)95` |
+| `VolcanoCopperNode` | `(O)849` |
+| `VolcanoIronNode` | `(O)850` |
+| `VolcanoGoldNode` | `(O)VolcanoGoldNode` |
+| `DiamondNode` | `(O)2` |
+| `RubyNode` | `(O)4` |
+| `JadeNode` | `(O)6` |
+| `AmethystNode` | `(O)8` |
+| `TopazNode` | `(O)10` |
+| `EmeraldNode` | `(O)12` |
+| `AquamarineNode` | `(O)14` |
+| `GemNode` | `(O)44` |
+| `MysticNode` | `(O)46` |
+| `GeodeNode` | `(O)75` |
+| `FrozenGeodeNode` | `(O)76` |
+| `MagmaGeodeNode` | `(O)77` |
+| `OmniGeodeNode` | `(O)819` |
+| `MusselNode` | `(O)25` |
+| `DryBush` | `(O)452` |
+| `Stone_32` | `(O)32` |
+| `Stone_34` | `(O)34` |
+| `Stone_36` | `(O)36` |
+| `Stone_38` | `(O)38` |
+| `Stone_40` | `(O)40` |
+| `Stone_42` | `(O)42` |
+| `Stone_343` | `(O)343` |
+| `Stone_450` | `(O)450` |
+| `Stone_760` | `(O)760` |
+| `Stone_762` | `(O)762` |
+| `SnowyStone_48` | `(O)48` |
+| `SnowyStone_50` | `(O)50` |
+| `SnowyStone_52` | `(O)52` |
+| `SnowyStone_54` | `(O)54` |
+| `SnowyStone_56` | `(O)56` |
+| `SnowyStone_58` | `(O)58` |
+| `CoalStone_668` | `(O)668` |
+| `CoalStone_670` | `(O)670` |
+| `CoalStone_845` | `(O)845` |
+| `CoalStone_846` | `(O)846` |
+| `CoalStone_847` | `(O)847` |
+| `BasicCoalNode_0` | `(O)BasicCoalNode0` |
+| `BasicCoalNode_1` | `(O)BasicCoalNode1` |
+| `VolcanoCoalNode_0` | `(O)VolcanoCoalNode0` |
+| `VolcanoCoalNode_1` | `(O)VolcanoCoalNode1` |
+| `FossilNode_1` | `(O)816` |
+| `FossilNode_2` | `(O)817` |
+| `CinderShardNode_1` | `(O)843` |
+| `CinderShardNode_2` | `(O)844` |
+| `Weeds_0` | `(O)0` |
+| `Weeds_313` | `(O)313` |
+| `Weeds_314` | `(O)314` |
+| `Weeds_315` | `(O)315` |
+| `Weeds_316` | `(O)316` |
+| `Weeds_317` | `(O)317` |
+| `Weeds_318` | `(O)318` |
+| `Weeds_674` | `(O)674` |
+| `Weeds_675` | `(O)675` |
+| `Weeds_676` | `(O)676` |
+| `Weeds_677` | `(O)677` |
+| `Weeds_678` | `(O)678` |
+| `Weeds_679` | `(O)679` |
+| `Weeds_750` | `(O)750` |
+| `Weeds_784` | `(O)784` |
+| `Weeds_785` | `(O)785` |
+| `Weeds_786` | `(O)786` |
+| `Weeds_792` | `(O)792` |
+| `Weeds_793` | `(O)793` |
+| `Weeds_794` | `(O)794` |
+| `IslandWeeds_882` | `(O)882` |
+| `IslandWeeds_883` | `(O)883` |
+| `IslandWeeds_884` | `(O)884` |
+| `IceCrystal_1` | `(O)319` |
+| `IceCrystal_2` | `(O)320` |
+| `IceCrystal_3` | `(O)321` |
+| `GreenRainWeeds_0` | `(O)GreenRainWeeds0` |
+| `GreenRainWeeds_1` | `(O)GreenRainWeeds1` |
+| `GreenRainWeeds_2` | `(O)GreenRainWeeds2` |
+| `GreenRainWeeds_3` | `(O)GreenRainWeeds3` |
+| `GreenRainWeeds_4` | `(O)GreenRainWeeds4` |
+| `GreenRainWeeds_5` | `(O)GreenRainWeeds5` |
+| `GreenRainWeeds_6` | `(O)GreenRainWeeds6` |
+| `GreenRainWeeds_7` | `(O)GreenRainWeeds7` |
+| `Twig_294` | `(O)294` |
+| `Twig_295` | `(O)295` |
+
+### Group names
+
+| Name | Individual names included |
+|---|---|
+| `Stone` | `Stone_32`, `Stone_34`, `Stone_36`, `Stone_38`, `Stone_40`, `Stone_42`, `Stone_343`, `Stone_450`, `Stone_760`, `Stone_762` |
+| `SnowyStone` | `SnowyStone_48`, `SnowyStone_50`, `SnowyStone_52`, `SnowyStone_54`, `SnowyStone_56`, `SnowyStone_58` |
+| `CoalStone` | `CoalStone_668`, `CoalStone_670`, `CoalStone_845`, `CoalStone_846`, `CoalStone_847`, `BasicCoalNode_0`, `BasicCoalNode_1`, `VolcanoCoalNode_0`, `VolcanoCoalNode_1` |
+| `FossilNode` | `FossilNode_1`, `FossilNode_2` |
+| `CinderShardNode` | `CinderShardNode_1`, `CinderShardNode_2` |
+| `Weeds` | `Weeds_674`, `Weeds_675`, `Weeds_676`, `Weeds_677`, `Weeds_678`, `Weeds_679`, `Weeds_784`, `Weeds_785`, `Weeds_786` |
+| `MineWeeds` | `Weeds_313`, `Weeds_314`, `Weeds_315` |
+| `DeepMineWeeds` | `Weeds_316`, `Weeds_317`, `Weeds_318` |
+| `MixedSeedWeeds` | `Weeds_792`, `Weeds_793`, `Weeds_794` |
+| `DesertWeeds` | `Weeds_750` |
+| `IslandWeeds` | `IslandWeeds_882`, `IslandWeeds_883`, `IslandWeeds_884` |
+| `IceCrystal` | `IceCrystal_1`, `IceCrystal_2`, `IceCrystal_3` |
+| `GreenRainWeeds` | `GreenRainWeeds_0`, `GreenRainWeeds_1`, `GreenRainWeeds_2`, `GreenRainWeeds_3`, `GreenRainWeeds_4`, `GreenRainWeeds_5`, `GreenRainWeeds_6`, `GreenRainWeeds_7` |
+| `Twig` | `Twig_294`, `Twig_295` |
+
+<a id="seasonal-weeds"></a>
+
+## Seasonal weeds
+
+Only the `Weeds` and `MixedSeedWeeds` group names automatically choose a seasonal appearance when spawning, using the target Location's season. Their full ID sets are still used for count limits and additional drop matching.
+
+| Group | Spring | Summer | Fall | Winter |
+|---|---|---|---|---|
+| `Weeds` | `Weeds_674`, `Weeds_675`, `Weeds_784` | `Weeds_676`, `Weeds_677`, `Weeds_785` | `Weeds_678`, `Weeds_679`, `Weeds_786` | No spawn |
+| `MixedSeedWeeds` | `Weeds_792` | `Weeds_793` | `Weeds_794` | No spawn |
+
+Individual names, `IslandWeeds`, `MineWeeds`, `DeepMineWeeds`, `DesertWeeds`, `GreenRainWeeds` and other groups are not filtered by this seasonal selection. To choose a particular appearance explicitly, use the individual name. Existing weeds are not recolored, removed, or replaced by this system when the season changes.
+
+← [Back to Modder Guide](ModderGuide.md)

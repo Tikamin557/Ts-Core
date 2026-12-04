@@ -35,3 +35,7 @@ A schematic Content Patcher edit looks like this:
 This shows the intended change to the first slash-separated field; adapt the patch to your Content Patcher version and the actual recipe data. Do not overwrite the other recipe fields. You can also provide a complete recipe value with the marker as its first field.
 
 For these recipes, T's Core clears the recipe's ingredient list and makes the crafting UI treat the recipe as craftable. Normal output and inventory handling still apply. In `_Text` mode, the message is translated by T's Core; `_Hide` mode omits the ingredient section. Better Crafting receives compatible ingredient-free tooltip presentation.
+
+## v2.1.2 Compatibility
+
+Mod Name Tooltip and Better Crafting can now be used together with T's Core without the load-order-dependent tooltip patch conflict. The ingredient markers and display behavior are unchanged; see [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes).

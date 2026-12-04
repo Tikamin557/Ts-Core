@@ -12,6 +12,7 @@
 -   📄 [Map Properties](ModderGuide_MapProperties.md)
 -   📄 [Building Services](ModderGuide_BuildingServices.md)
 -   📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+-   📄 [Custom Objects](ModderGuide_CustomObjects.md)
 -   📄 [Dialogue System](ModderGuide_DialogueSystem.md)
 -   📄 [Migration System](ModderGuide_MigrationSystem.md)
 -   📄 [Notification System](ModderGuide_NotificationSystem.md)
@@ -515,6 +516,9 @@ TsCore/PsrRoomPresets
 TsCore/PositionPickers
 TsCore/PsrRoomPresetButtons
 TsCore/TerrainFeaturesButtons
+TsCore/CustomObjectSpawns
+TsCore/CustomObjectDrops
+TsCore/IgnoreMissingLocationWarnings
 ```
 
 これらのAssetを編集するContent Patcher Content Packを開発する場合は、変更後に次を使用します:
@@ -528,6 +532,12 @@ tscore_cp_reload <ContentPackId>
 各Data Assetの詳細については、対応するSystem Guideを参照してください。
 
 `TsCore/TerrainFeaturesButtons`（v2.1.1）はConfigSchemaを追加せずにContent PackのGMCMへ実行ボタンを登録できます。詳細は [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) を参照してください。
+
+`TsCore/CustomObjectSpawns` と `TsCore/CustomObjectDrops`（v2.1.2）は破壊可能Objectの毎日の生成・追加ドロップを定義します。詳細は [Custom Objects](ModderGuide_CustomObjects.md) を参照してください。
+
+`TsCore/IgnoreMissingLocationWarnings`（v2.1.2）は明示的に登録した廃止済みLocationの警告をTRACEに変更します。詳細は [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings) を参照してください。
+
+`TsCoreTimeChanged` は専用Data Assetではなく通常の `Data/TriggerActions` に登録して使用するTriggerです。詳細は [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged) を参照してください。
 
 ------------------------------------------------------------------------
 

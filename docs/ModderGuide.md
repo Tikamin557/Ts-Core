@@ -73,6 +73,9 @@ T's Core currently provides the following systems.
 | Decoratable Cellar | Wallpaper and flooring customization for Cellar locations using map and tile properties. |
 | Custom Flooring | Configurable flooring variants, textures, previews, sounds, and randomization through `TsCore/CustomFlooring`. |
 | Custom Recipe Pages | Dedicated crafting/cooking recipe pages through `TsCore/CustomRecipePages`, with Better Crafting support. |
+| Custom Objects | Daily spawning and additional drops for supported breakable Objects through `TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops`. |
+| Ignore Missing Location Warnings | Changes explicitly registered retired Location warnings to TRACE. |
+| Custom Triggers | `TsCoreTimeChanged` for time-change Trigger Actions. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
 | Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and other optional behavior. |
 | Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV and fish tank features, rotation and texture variants, previews, menu labels, descriptions, and tile interactions. |
@@ -110,6 +113,8 @@ Custom definitions can be registered for:
 - BigCraftable Extensions
 - Custom Flooring definitions
 - Custom Recipe Pages definitions
+- Custom Object spawn and drop definitions (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`)
+- Retired Location warning definitions (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free recipe markers in crafting/cooking data
 - Dialogues
 - Post Renovation Patches
@@ -122,6 +127,8 @@ Custom definitions can be registered for:
 BigCraftable Extensions registered through `TsCore/BigCraftableExtension` can add configurable interactions, collision sizes, textures, animations, effects, lights, and other optional behavior to BigCraftables.
 
 Dialogues registered through `TsCore/Dialogues` can be displayed from map Tile Actions and Touch Actions using `TsCoreDialogue`.
+
+`TsCoreTimeChanged` can be used in `Data/TriggerActions` to run actions whenever the in-game time changes. See [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged).
 
 T's Core also provides custom Tile Actions and Game State Queries for additional gameplay behavior and conditions. These smaller features are documented in the **[Other Features Guide](ModderGuide_OtherFeatures.md)**.
 
@@ -201,6 +208,9 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 - [Initial Casks (Map Properties)](ModderGuide_MapProperties.md#initial-casks-v203)
 - [Custom Flooring](ModderGuide_CustomFlooring.md)
 - [Custom Recipe Pages](ModderGuide_CustomRecipePages.md)
+- [Custom Objects — Spawns and Drops](ModderGuide_CustomObjects.md)
+- [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged)
+- [Ignore Missing Location Warnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 - [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 - [Dialogue System](ModderGuide_DialogueSystem.md)
 - [Custom Furniture](ModderGuide_CustomFurniture.md)
@@ -260,3 +270,10 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - [Map Properties](ModderGuide_MapProperties.md): added `TsCoreSecretWoodsEffects` (visual effects), `TsCoreSecretWoodsMusic` (music), `TsCoreAllowHorseWarp` (mounted indoor warps), `TsCoreWaterColor` (wave color and opacity), and `TsCoreSeasonalTerrainFeatures` (seasonal terrain visuals without changing growing conditions).
 - `TsCoreGreenhouse` now accepts `All` to allow every ground tile type for fruit tree planting.
 - [Terrain Features Management](ModderGuide_TerrainFeatures.md): `TsCore/TerrainFeaturesButtons` adds Content Pack GMCM buttons for multiple locations and targets, with confirmation and localized location display names.
+
+## What changed in v2.1.2
+
+- Added [Custom Objects — Spawns and Drops](ModderGuide_CustomObjects.md): `TsCore/CustomObjectSpawns` for daily spawning of breakable Objects with weighted amounts, areas, tile types and limits; `TsCore/CustomObjectDrops` for weighted extra item drops on destruction. Both use supported individual and group names; seasonal weeds are supported.
+- Added [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged), a custom trigger for in-game time changes.
+- Added [IgnoreMissingLocationWarnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings), changing explicitly registered retired Location warnings to TRACE without altering save-loading behavior.
+- Fixed the load-order-dependent Mod Name Tooltip and Better Crafting tooltip patch conflict, and the missing PublicAccessTV channels issue. See [Compatibility and Game Fixes](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes).

@@ -12,6 +12,7 @@
 -   📄 [Map Properties](ModderGuide_MapProperties.md)
 -   📄 [Building Services](ModderGuide_BuildingServices.md)
 -   📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+-   📄 [Custom Objects](ModderGuide_CustomObjects.md)
 -   📄 [Dialogue System](ModderGuide_DialogueSystem.md)
 -   📄 [Migration System](ModderGuide_MigrationSystem.md)
 -   ✅ **Notification System** *(現在のページ)*

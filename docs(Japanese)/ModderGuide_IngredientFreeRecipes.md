@@ -35,3 +35,7 @@ Content Patcherで既存のレシピの素材欄を変更するイメージで�
 上記は先頭フィールドを変更する意図を示した例です。使用中のContent Patcherの仕様と対象レシピの実データに合わせて編集してください。残りのフィールドを消さないでください。素材欄をマーカーにした完全なレシピ値を登録する方法でも使用できます。
 
 T's Coreは対象レシピの素材リストを空にし、クラフト画面上で作成可能として扱います。完成品や所持品の処理は通常どおりです。`_Text` はT's Coreの翻訳を使い、`_Hide` は素材欄を非表示にします。Better Craftingでも素材不要レシピのツールチップ表示に対応します。
+
+## v2.1.2の互換性修正
+
+Mod Name Tooltip・Better Crafting・T's Coreを併用した際の読み込み順序に依存するツールチップパッチの競合を修正しました。素材欄のマーカーや表示仕様に変更はありません。詳細は [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes) を参照してください。

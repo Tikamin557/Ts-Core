@@ -12,6 +12,7 @@ This guide explains how to use the public features provided by **T's Core** in C
 - 📄 [Map Properties](ModderGuide_MapProperties.md)
 - 📄 [Building Services](ModderGuide_BuildingServices.md)
 - 📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+- 📄 [Custom Objects](ModderGuide_CustomObjects.md)
 - 📄 [Custom Flooring](ModderGuide_CustomFlooring.md)
 - 📄 [Custom Recipe Pages](ModderGuide_CustomRecipePages.md)
 - 📄 [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
@@ -491,6 +492,9 @@ TsCore/PsrRoomPresets
 TsCore/PositionPickers
 TsCore/PsrRoomPresetButtons
 TsCore/TerrainFeaturesButtons
+TsCore/CustomObjectSpawns
+TsCore/CustomObjectDrops
+TsCore/IgnoreMissingLocationWarnings
 ```
 
 When developing a Content Patcher Content Pack which edits these assets, use:
@@ -506,6 +510,12 @@ The target Content Pack's patches are reloaded, allowing changes to these Data A
 For detailed information about each Data Asset, see its corresponding system guide.
 
 `TsCore/TerrainFeaturesButtons` (v2.1.1) registers operation buttons in a Content Pack’s GMCM without a dummy ConfigSchema field. See [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) for details.
+
+`TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops` (v2.1.2) define daily spawning and additional drops for breakable Objects. See [Custom Objects](ModderGuide_CustomObjects.md).
+
+`TsCore/IgnoreMissingLocationWarnings` (v2.1.2) changes warnings for explicitly registered retired Locations to TRACE. See [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings).
+
+Trigger Actions using `TsCoreTimeChanged` are registered through the normal `Data/TriggerActions` asset, not a separate T's Core Data Asset. See [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged).
 
 ---
 

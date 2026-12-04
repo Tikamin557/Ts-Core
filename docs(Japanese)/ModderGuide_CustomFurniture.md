@@ -142,3 +142,7 @@ Content Packの`content.json`に`EditData`を追加します。
 ## 関連ガイド
 
 旧家具IDから既存セーブの家具を移行する場合は、[Migration System — Furniture Migration](ModderGuide_MigrationSystem.md#furniture-migration-v207)を参照してください。
+
+## v2.1.2 PublicAccessTV互換性修正
+
+PublicAccessTVで追加されたTV番組が表示されなくなる問題を修正しました。Custom Furnitureの定義や既存TV操作の仕様に変更はありません。詳細は [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes) を参照してください。

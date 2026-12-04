@@ -12,6 +12,7 @@ This guide explains how to use the public features provided by **T's Core** in C
 - 📄 [Map Properties](ModderGuide_MapProperties.md)
 - 📄 [Building Services](ModderGuide_BuildingServices.md)
 - 📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
+- 📄 [Custom Objects](ModderGuide_CustomObjects.md)
 - 📄 [Dialogue System](ModderGuide_DialogueSystem.md)
 - 📄 [Migration System](ModderGuide_MigrationSystem.md)
 - 📄 [Notification System](ModderGuide_NotificationSystem.md)
@@ -40,6 +41,8 @@ These features can be used by Content Patcher packs without requiring custom C# 
   - [TsCore_Sleep Remove](#tscore_sleep-remove)
 - [Game State Queries](#game-state-queries)
   - [TsCore_LOCATION_CATEGORY](#tscore_location_category)
+- [TsCoreTimeChanged](#tscoretimechanged)
+- [IgnoreMissingLocationWarnings](#ignoremissinglocationwarnings)
 - [Compatibility and Game Fixes](#compatibility-and-game-fixes)
 - [Notes](#notes)
 
@@ -236,6 +239,96 @@ For example, BigCraftable Extension can prevent a Big Craftable from being place
 
 ---
 
+<a id="tscoretimechanged"></a>
+
+# TsCoreTimeChanged (v2.1.2)
+
+`TsCoreTimeChanged` is a custom Trigger for `Data/TriggerActions`. It is raised on SMAPI's `TimeChanged` event while a save is loaded (normally when the in-game clock advances by 10 minutes). It supplies the current player and Location as the trigger context. It is raised for each active player/screen, including in split-screen multiplayer; use the game's `HostOnly: true` field if an action must only run on the host.
+
+Use the normal Trigger Action data format, including `Condition`, `Actions`, and `MarkActionApplied`. Set `MarkActionApplied` to `false` for actions which should be eligible to run again. Content Patcher's `Update: OnTimeChange` is not needed for the trigger itself: that option updates patches rather than executing Trigger Actions.
+
+## Example: show a Dialogue once until the next time change
+
+Register a Dialogue using `TsCore/Dialogues` and a received mail flag as a per-player marker. Define `ReturnMessage` in the Content Pack's i18n files.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/Dialogues",
+    "Entries": {
+        "Example.Mod_ReturnMessage": {
+            "Text": "{{i18n:ReturnMessage}}",
+            "Condition": "!PLAYER_HAS_MAIL Current Example.Mod_ReturnMessage_Shown Received",
+            "AfterActions": [
+                "AddMail Current Example.Mod_ReturnMessage_Shown Received"
+            ]
+        }
+    }
+}
+```
+
+Set the following Back-layer tile property on the tiles that should display the message:
+
+```text
+TouchAction = TsCoreDialogue Example.Mod_ReturnMessage
+```
+
+When the Dialogue closes, `AfterActions` adds the received mail flag (no actual letter is delivered). If the flag is already present, the `Condition` fails and no Dialogue appears because no `FailText` is set. For details, see [Dialogue System](ModderGuide_DialogueSystem.md).
+
+Register a reset action in `Data/TriggerActions`:
+
+```json
+{
+    "Action": "EditData",
+    "Target": "Data/TriggerActions",
+    "Entries": {
+        "Example.Mod_ReturnMessage_Reset": {
+            "Id": "Example.Mod_ReturnMessage_Reset",
+            "Trigger": "DayStarted TsCoreTimeChanged",
+            "Condition": "PLAYER_HAS_MAIL Current Example.Mod_ReturnMessage_Shown Received",
+            "Actions": [
+                "RemoveMail Current Example.Mod_ReturnMessage_Shown Received"
+            ],
+            "MarkActionApplied": false
+        }
+    }
+}
+```
+
+The reset removes the flag on the next in-game time change. `DayStarted` also clears a flag that may have persisted into the next day. This is not a real-time cooldown or a guarantee of a full ten in-game minutes after the Dialogue closes. The player can see the message again after the next trigger runs. Replace the example IDs with unique IDs belonging to your Content Pack.
+
+---
+
+<a id="ignoremissinglocationwarnings"></a>
+
+# IgnoreMissingLocationWarnings (v2.1.2)
+
+When a Location stored in an existing save no longer exists and the game cannot migrate it to another Location, Stardew Valley normally logs `Ignored unknown location '...' in save data.` as a warning. For intentionally retired Locations (such as temporary event maps), use `TsCore/IgnoreMissingLocationWarnings` to change only that specific warning to a T's Core TRACE log.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/IgnoreMissingLocationWarnings",
+    "Entries": {
+        "Custom_ExampleMod_OldEventMap": true
+    }
+}
+```
+
+The Data Asset is a dictionary of internal Location names (`string`) to Boolean values (`bool`). Use the exact saved Location name (`NameOrUniqueName`, case-sensitive); do not use a map asset path or translated name. Multiple entries are supported. `true` changes the matching warning to TRACE, while `false` or an unregistered name preserves the original WARN. No partial matches or wildcards are supported.
+
+Example TRACE message (additional details from the original warning, if any, are retained):
+
+```text
+[T's Core] Ignored retired location 'Custom_ExampleMod_OldEventMap' in save data.
+```
+
+This is normally hidden from the SMAPI console but retained in the log file. It does not alter the save-loading, Location migration, or saving logic. Existing Locations load normally, and `FormerLocationNames` migrations are unaffected. If the configuration cannot be read or the warning patch is incompatible with the game code, the original warning behavior is preserved.
+
+> **Important:** Only register intentionally retired Locations whose saved data is no longer needed. This is not a way to restore a missing Location or recover its items. Do not use it to hide unexpected missing-Location warnings from installation problems. Register the entry early enough for save loading (for example, an unconditional `EditData` patch).
+
+---
+
 <a id="compatibility-and-game-fixes"></a>
 
 # Compatibility and Game Fixes
@@ -275,6 +368,14 @@ This fix is controlled by the **Spouse Room Tile Fix** option in T's Core's conf
 Custom spouse-room maps loaded through Content Patcher can use the normal `indoor` window tiles, but the spouse-room map override process may assign them a different TileSheet ID. This can prevent Stardew Valley from creating or maintaining the normal `DayTiles`, `NightTiles`, and `WindowLight` behavior for those windows.
 
 T's Core allows those spouse-room window tiles to use Stardew Valley's normal day/night window handling. It also restores the nighttime tile state if a custom spouse room is reloaded while it is already night or raining.
+
+## Mod Name Tooltip and Better Crafting Compatibility (v2.1.2)
+
+Fixed a load-order-dependent Harmony patch conflict in Better Crafting's recipe tooltips when Mod Name Tooltip and T's Core are both installed. The ingredient-free recipe display is unchanged. No changes to Content Pack definitions or mod load order are required. See [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md).
+
+## PublicAccessTV Compatibility (v2.1.2)
+
+Fixed an issue where PublicAccessTV's additional channels could be missing from the TV channel selection menu. When PublicAccessTV is installed, T's Core applies its custom TV interaction patch at `GameLaunched` instead of during initial mod loading. Without PublicAccessTV, the previous patch timing is retained. No Content Pack changes are required. See [Custom Furniture](ModderGuide_CustomFurniture.md).
 
 ---
 
