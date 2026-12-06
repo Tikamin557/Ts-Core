@@ -102,6 +102,8 @@ Use `BeforeField` to place the picker immediately before a ConfigSchema field, o
 
 Since v1.9.4, clicking or holding an overlapping GMCM dropdown option does not accidentally activate the Position Picker button. Its hover tooltip is also suppressed while the dropdown is active.
 
+Since v2.1.3, multiple picker buttons on the same GMCM page can be clicked independently; clipped portions outside the scrolling view are excluded from click detection. Content Packs using multiple pickers should require T's Core v2.1.3 or later.
+
 `XField`, `YField`, `Location`, and `PreviewMap` are required. Invalid definitions are ignored and a warning is written to the SMAPI log.
 
 ## Preview Map and Anchor

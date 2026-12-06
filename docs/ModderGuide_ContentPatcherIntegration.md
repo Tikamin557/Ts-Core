@@ -511,7 +511,7 @@ For detailed information about each Data Asset, see its corresponding system gui
 
 `TsCore/TerrainFeaturesButtons` (v2.1.1) registers operation buttons in a Content Pack’s GMCM without a dummy ConfigSchema field. See [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) for details.
 
-`TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops` (v2.1.2) define daily spawning and additional drops for breakable Objects. See [Custom Objects](ModderGuide_CustomObjects.md).
+`TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops` (v2.1.2+) define Object spawning and additional drops for supported breakable Objects. v2.1.4 expands spawning to forage, barrels/crates, storage and treasure chests, one-time spawning, and more. See [Custom Objects](ModderGuide_CustomObjects.md).
 
 `TsCore/IgnoreMissingLocationWarnings` (v2.1.2) changes warnings for explicitly registered retired Locations to TRACE. See [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings).
 

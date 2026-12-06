@@ -1,7 +1,9 @@
 ﻿using HarmonyLib;
 using Microsoft.Xna.Framework;
+using Netcode;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Objects;
 using Ts_Core.Services.ObjectRelated;
 using SObject = StardewValley.Object;
 
@@ -42,6 +44,14 @@ namespace Ts_Core.Patches.ObjectRelated
         internal static void Apply(Harmony harmony, IMonitor modMonitor)
         {
             monitor = modMonitor;
+            Patch(harmony, typeof(BreakableContainer), "releaseContents",
+                new[] { typeof(Farmer) }, nameof(ContainerContentsPrefix), null);
+            Patch(harmony, typeof(BreakableContainer), nameof(BreakableContainer.performToolAction),
+                new[] { typeof(Tool) }, nameof(ContainerRestorePrefix), nameof(ContainerHealthPostfix));
+            Patch(harmony, typeof(BreakableContainer), nameof(BreakableContainer.onExplosion),
+                new[] { typeof(Farmer) }, nameof(ContainerRestorePrefix), null);
+            Patch(harmony, typeof(SObject), nameof(SObject.checkForAction),
+                new[] { typeof(Farmer), typeof(bool) }, nameof(ContainerActionPrefix), null);
             // 爆発中の破壊は設置者のローカル判定とは別に扱います。
             // スコープの登録に失敗した場合は不完全な爆発対応を有効にしません。
             bool explosionReady = Patch(harmony, typeof(GameLocation), nameof(GameLocation.explode),
@@ -58,6 +68,51 @@ namespace Ts_Core.Patches.ObjectRelated
             if (explosionReady)
                 Patch(harmony, typeof(SObject), nameof(SObject.onExplosion),
                     new[] { typeof(Farmer) }, nameof(ObjectExplosionPrefix), null);
+        }
+
+        /// <summary>中身を指定して生成したコンテナだけ、保存済みの抽選結果を放出します。</summary>
+        private static bool ContainerContentsPrefix(BreakableContainer __instance)
+            => !SpawnContainerService.ReleaseContents(__instance);
+
+        /// <summary>セーブに保存されないコンテナの内部フィールドを、破壊処理の直前に復元します。</summary>
+        private static void ContainerRestorePrefix(BreakableContainer __instance,
+            NetInt ___health, NetInt ___debris, NetString ___hitSound, NetString ___breakSound,
+            NetRectangle ___breakDebrisSource, NetRectangle ___breakDebrisSource2)
+        {
+            if (!SpawnContainerService.IsManaged(__instance))
+                return;
+
+            if (string.IsNullOrEmpty(___hitSound.Value))
+            {
+                if (___health.Value <= 0)
+                    ___health.Value = SpawnContainerService.GetSavedHealth(__instance);
+                ___hitSound.Value = "woodWhack";
+            }
+            if (string.IsNullOrEmpty(___breakSound.Value))
+                ___breakSound.Value = "barrelBreak";
+            if (___debris.Value == 0)
+                ___debris.Value = 12;
+            if (___breakDebrisSource.Value == Rectangle.Empty)
+                ___breakDebrisSource.Value = new Rectangle(598, 1275, 13, 4);
+            if (___breakDebrisSource2.Value == Rectangle.Empty)
+                ___breakDebrisSource2.Value = new Rectangle(611, 1275, 10, 4);
+        }
+
+        /// <summary>次回のロード時に残り耐久値を復元できるよう、打撃後の値を保存します。</summary>
+        private static void ContainerHealthPostfix(BreakableContainer __instance, NetInt ___health)
+        {
+            if (SpawnContainerService.IsManaged(__instance))
+                SpawnContainerService.SaveHealth(__instance, ___health.Value);
+        }
+
+        /// <summary>生成した樽・木箱への通常クリックで、Objectの回収処理が実行されないようにします。</summary>
+        private static bool ContainerActionPrefix(SObject __instance, ref bool __result)
+        {
+            if (__instance is not BreakableContainer container || !SpawnContainerService.IsManaged(container))
+                return true;
+
+            __result = false;
+            return false;
         }
 
         private static bool Patch(Harmony harmony, Type type, string name, Type[] parameters,

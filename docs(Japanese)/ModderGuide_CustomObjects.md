@@ -1,17 +1,21 @@
-# Custom Objects（オブジェクトの生成・追加ドロップ） (v2.1.2)
+# Custom Objects（オブジェクトの生成・追加ドロップ） (v2.1.4)
 
 ← [Modder Guide](ModderGuide.md) | [README](../README.md)
 
-T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher用Data Assetを追加しました。
+T's Core 2.1.2で追加した2つのContent Patcher用Data Assetを、2.1.4ではさらに拡張しました。
 
-- `TsCore/CustomObjectSpawns`：指定した範囲に破壊可能なObjectを毎日生成します。
+- `TsCore/CustomObjectSpawns`：指定した範囲に破壊可能Object・採取物・樽・木箱・収納箱・宝箱を毎日、または一度限り生成します。
 - `TsCore/CustomObjectDrops`：対象Objectの破壊時に追加アイテムをドロップさせます。
 
-2つの機能は独立しており、TsCoreで生成したもの以外の対応Objectにも追加ドロップを設定できます。C#コードは不要です。Content PackのmanifestではT's Core v2.1.2以降を必須にしてください。
+2つの機能は独立しており、TsCoreで生成したもの以外の対応Objectにも追加ドロップを設定できます。C#コードは不要です。2.1.2から利用できる基本機能に加え、本ページの2.1.4の追加機能を使用するContent PackではmanifestのT's Core依存関係に `MinimumVersion: "2.1.4"` を設定してください。
 
 ## 目次
 
 - [CustomObjectSpawns](#customobjectspawns)
+    - [採取物の生成](#forage-spawning)
+    - [破壊可能な樽・木箱](#breakable-containers)
+    - [収納箱・宝箱](#chests)
+    - [一度限りの生成](#one-time-spawning)
 - [CustomObjectDrops](#customobjectdrops)
 - [対応Object名称](#supported-object-names)
 - [雑草の季節別生成](#seasonal-weeds)
@@ -20,7 +24,7 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 
 ## CustomObjectSpawns
 
-毎朝、Content Patcherの通常の日付更新後に現在の定義を取得して生成処理を行います。マルチプレイではホストのメイン画面のみで生成します。この機能によって既存Objectを削除・上書きすることはありません。
+毎朝、Content Patcherの通常の日付更新後に現在の定義を取得して生成処理を行います。マルチプレイではホストのメイン画面のみで生成します。生成時に既存Objectを削除・上書きすることはありません（下記の採取物の就寝時削除はオプションです）。
 
 ### Content Patcherでの登録例
 
@@ -107,6 +111,7 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 |---|---|---|
 | `Location` | 必須 | 対象Locationの内部名。Map Assetのパスや翻訳された表示名ではありません。 |
 | `MaxCount` | 上限なし | この定義の全エリアの有効な `Items` に対応するIDのLocation全体での現存数上限。範囲外のObjectも含みます。 |
+| `SpawnOnce` | `false` | 1個以上生成できた最初の日だけ生成。定義ID・Location単位で履歴を保存します（v2.1.4）。 |
 | `Areas` | 必須 | 1つ以上のエリア定義。リスト順に処理します。 |
 
 ### エリアのプロパティ（`Areas`）
@@ -115,6 +120,9 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 |---|---|---|
 | `StartX`, `StartY`, `EndX`, `EndY` | Backレイヤー全体 | 両端を含む長方形のタイル座標。4つすべてを指定するか、すべて省略します。マップ外は切り詰め、逆順や空範囲は無視します。 |
 | `AllowedTileTypes` | All | 許可するBackレイヤーの `Type` のリスト。`All` は全Type、`None` はType未設定を許可します。省略または `null` は全Type、空リストは許可なしです。`All` 以外のTypeの比較は大文字・小文字を区別します。 |
+| `IgnoreFrontLayers` | なし | 生成判定から除外する装飾レイヤーの正確な名称（v2.1.4）。 |
+| `RemoveForageAtDayEnd` | `false` | 当日生成した未回収の採取物を就寝時に削除します（v2.1.4）。 |
+| `ContainerDrops` | 通常ドロップ | 樽・木箱ごとの独立抽選ドロップリスト（v2.1.4）。 |
 | `MaxCount` | 上限なし | エリア内の対象Objectの合計現存数上限。 |
 | `SpawnAmounts` | 必須 | 1日に新しく生成を試みる個数のウェイト抽選候補。 |
 | `Items` | 必須 | 生成するObjectのウェイト抽選候補。1個ごとに抽選します。 |
@@ -125,7 +133,10 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 |---|---|---|---|
 | `SpawnAmounts` | `Amount` | `0` | 新たに生成を試みる個数（0以上）。`0` はそのエリアで当日生成しません。 |
 | `SpawnAmounts` | `Weight` | `1` | 相対抽選ウェイト。 |
-| `Items` | `Item` | 必須 | [対応Object名称](#supported-object-names)の個別名称またはグループ名称。QualifiedItemIdではありません。 |
+| `Items` | `Item` | `ForageItemId` と排他 | [対応Object名称](#supported-object-names)の個別・グループ名称、または下記の樽・木箱・箱の生成専用名称。QualifiedItemIdではありません。 |
+| `Items` | `ForageItemId` | `Item` と排他 | 採取物として生成するObjectの完全修飾ID（v2.1.4）。 |
+| `Items` | `ChestContents` | 収納箱は空 | 箱の初期内容物。TreasureChestは必ず1項目（v2.1.4）。 |
+| `Items` | `CanBreakAfterOpen` | `false` | TreasureChestの開封後の破壊を許可（v2.1.4）。 |
 | `Items` | `Weight` | `1` | 名称単位の相対抽選ウェイト。グループ内の各ID単位ではありません。 |
 | `Items` | `MaxCount` | 上限なし | エリア内のこの名称に対応する全IDの合計現存数上限。 |
 
@@ -135,13 +146,236 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 
 ### 生成可能なタイル
 
-`Back` レイヤーにタイルが必要です。`Back2`、`Back-1` などの数字付きBack系レイヤーは許可しますが、それ以外のレイヤー（`Buildings`、`Front`、`AlwaysFront` など）にタイルがある位置は除外します。BackのType条件も適用されます。水面、通行不可タイル、既存Object、TerrainFeature、ResourceClump、占有タイル、BigCraftableの拡張当たり判定も除外します。対象Locationがゲーム内に存在しない場合やBackレイヤーがない場合はスキップします。この機能は任意のアイテムの設置機能ではありません。登録された破壊可能な石・雑草・小枝のObjectのみ、実行時の検証を通過した場合に生成できます。TerrainFeatureやResourceClumpとして扱われる木・大きな切り株・丸太・巨石などには対応していません。
+`Back` レイヤーにタイルが必要です。`Back2`、`Back-1` などの数字付きBack系レイヤーは許可しますが、通常はそれ以外のレイヤーにタイルがある位置を除外します。`IgnoreFrontLayers` に正確なレイヤー名（大文字・小文字を区別）を指定した場合、`Front`・`AlwaysFront` で始まるレイヤーは全生成候補について、`Buildings2`・`Buildings7` など数字付きBuildingsレイヤーは採取物候補についてのみ、このレイヤー判定から除外します。通常の `Buildings` は除外できません。
+
+BackのType条件、水面、通行不可タイル、既存Object、TerrainFeature、ResourceClump、占有タイル、BigCraftableの拡張当たり判定は引き続き適用されます。対象Locationが存在しない場合やBackレイヤーがない場合はスキップします。TerrainFeatureやResourceClumpとして扱われる木・大きな切り株・丸太・巨石などには対応していません。
+
+<a id="forage-spawning"></a>
+
+### 採取物の生成（v2.1.4）
+
+`Item` の代わりに `ForageItemId` を指定すると、拾うことのできるObjectを生成できます。ゲームデータに登録されている有効な、`(O)` から始まる完全修飾IDを指定します（対応するカスタムObjectも可）。1つの候補に両方を指定することはできません。採取物として生成され、拾うことができます。収納用アイテムの設置や任意のBigCraftableの設置機能ではありません。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveForage": {
+            "Location": "Custom_ExampleCave",
+            "Areas": [
+                {
+                    "StartX": 5,
+                    "StartY": 5,
+                    "EndX": 10,
+                    "EndY": 8,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "IgnoreFrontLayers": [
+                        "Front2",
+                        "Buildings2"
+                    ],
+                    "RemoveForageAtDayEnd": true,
+                    "MaxCount": 1,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "ForageItemId": "(O)16",
+                            "Weight": 1
+                        },
+                        {
+                            "ForageItemId": "(O)18",
+                            "Weight": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+この例では、エリア内に最大1個の採取物が存在するように、野生のワサビとラッパスイセンから等確率で生成します。`RemoveForageAtDayEnd: true` を指定すると、その日にこのエリアで生成され、元のタイルに残っている採取物だけを就寝時に削除します。回収後に同じ位置へ置かれた別のObjectは削除しません。翌日には別のアイテムが選ばれる場合があります。省略またはfalseの場合、この機能では未回収の採取物を削除しません。
+
+<a id="breakable-containers"></a>
+
+### 破壊可能な樽・木箱（v2.1.4）
+
+`Items[].Item` に `MineBarrel` または `MineCrate` を指定すると、鉱山風の破壊可能な樽・木箱を生成します。ゲーム上では同じObject IDですが、現存数の上限判定では外見ごとに区別します。セーブ・再ロード後も外見、耐久値、破壊時の挙動を維持します。
+
+`ContainerDrops` は個々のItemsではなくエリアに指定します。樽・木箱を1個生成するごとに各項目を独立して抽選するため、複数の報酬が入ることも、何も入らないこともあります。抽選結果は保存され、ツールや爆発で破壊された際に一度だけ放出されます。
+
+| プロパティ | 省略時 | 説明 |
+|---|---|---|
+| `ItemId` | 必須 | 有効なアイテムID（完全修飾IDを推奨）。 |
+| `Amount` | `1` | 正の個数。 |
+| `Chance` | `1` | 0～1の独立した抽選確率（相対ウェイトではありません）。 |
+
+`ContainerDrops` を省略または `null` にするとゲーム標準のコンテナドロップになります。空リストを明示するとドロップなしになります。このリストを指定すると樽・木箱の通常のドロップ抽選を置き換えます。対応する通常の破壊可能Objectにドロップを追加する `CustomObjectDrops` とは異なります。不正なContainerDrops項目がある場合はエリア全体が無効になります。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveContainers": {
+            "Location": "Custom_ExampleCave",
+            "Areas": [
+                {
+                    "StartX": 12,
+                    "StartY": 5,
+                    "EndX": 16,
+                    "EndY": 8,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "MaxCount": 4,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 2
+                        }
+                    ],
+                    "ContainerDrops": [
+                        {
+                            "ItemId": "(O)388",
+                            "Amount": 5,
+                            "Chance": 1
+                        },
+                        {
+                            "ItemId": "(O)390",
+                            "Amount": 3,
+                            "Chance": 0.25
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "MineBarrel",
+                            "Weight": 1
+                        },
+                        {
+                            "Item": "MineCrate",
+                            "Weight": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+この例では、樽・木箱の各個体に木材5個が必ず入り、さらに25%の確率で石3個が入ります。定義を変更しても、既に生成済みの樽・木箱の中身は再抽選されません。
+
+<a id="chests"></a>
+
+### 収納箱・宝箱（v2.1.4）
+
+生成専用の名称として、`Items[].Item` に以下を指定できます。
+
+| 名称 | 種類 / ID |
+|---|---|
+| `Chest` | 木のチェスト、`(BC)130` |
+| `StoneChest` | 石のチェスト、`(BC)232` |
+| `BigChest` | 大きなチェスト、`(BC)BigChest` |
+| `BigStoneChest` | 大きな石のチェスト、`(BC)BigStoneChest` |
+| `TreasureChest` | 鉱山風の一度限りの報酬箱 |
+
+`ChestContents` は箱のItem候補ごとに指定します。各要素に有効な完全修飾 `ItemId` と正の `Amount`（省略時1）を指定します。通常の収納箱は複数の内容物や空の状態に対応し、バニラの収納容量内に収まる必要があります。スタック上限に応じて分割されます。収納や操作はバニラの箱と同じです。
+
+`TreasureChest` は内容物を必ず1項目だけ指定し、個数は1スタック以内にします。操作すると収納UIを開かず、鉱山の進捗にも影響を与えず、掲げ入手の演出で報酬を一度だけ受け取れます。インベントリに入らない場合は報酬が箱に残ります。開封済みの見た目はセーブ・再ロード後も維持され、アイテムを投入することはできません。
+
+宝箱はデフォルトで破壊できません。`CanBreakAfterOpen: true` にすると、報酬を受け取った後に限り強打系ツールや爆発で破壊できます。箱自体はアイテムとしてドロップしません。元の定義とエリアを照合できる場合、Data Assetの変更時、ロード時、毎朝に生成済み宝箱の破壊可否も同期されます。定義IDとAreasの並び順は維持してください。Content Patcherの `When` 条件などで定義が存在しない場合は保存済みの設定を維持します。設定変更による開封済みの箱の補充や報酬の置き換えは行いません。
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveRewards": {
+            "Location": "Custom_ExampleCave",
+            "SpawnOnce": true,
+            "Areas": [
+                {
+                    "StartX": 20,
+                    "StartY": 5,
+                    "EndX": 20,
+                    "EndY": 5,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "BigStoneChest",
+                            "ChestContents": [
+                                {
+                                    "ItemId": "(BC)163",
+                                    "Amount": 4
+                                },
+                                {
+                                    "ItemId": "(O)388",
+                                    "Amount": 10
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "StartX": 22,
+                    "StartY": 5,
+                    "EndX": 22,
+                    "EndY": 5,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "TreasureChest",
+                            "ChestContents": [
+                                {
+                                    "ItemId": "(O)72",
+                                    "Amount": 1
+                                }
+                            ],
+                            "CanBreakAfterOpen": true
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+この例では、熟成ダル4個と木材10個入りの大きな石のチェストと、ダイヤモンド1個入りの宝箱を別々の固定タイルに生成しようとします。`SpawnOnce` を設定しているため、それぞれの箱について設置場所が埋まっている場合も個別に再試行させたいときは、定義IDを分けてください。
+
+<a id="one-time-spawning"></a>
+
+### 一度限りの生成（v2.1.4）
+
+`SpawnOnce: true` は `Areas` の外側、定義単位で指定します。1個以上のObjectの配置に成功するまで毎朝生成を試みます。最初に配置に成功した日はその定義の全エリアを処理し、その後LocationのmodDataに定義キーごとの生成履歴を保存します。翌日以降は生成したObjectを回収・破壊しても再生成しません。1個も生成できなかった日は履歴を記録しません。個々のItemやエリアごとに1回の生成を保証する設定ではありません。
+
+定義IDが異なれば履歴は独立します。意図しない一度限りの報酬の再生成を防ぐため、定義IDは維持してください。定義を一時的に無効にしたりオプションを切り替えたりしても履歴は消えません。`SpawnOnce: false`（省略時）では通常の上限を守りながら毎日生成を続けます。箱の初期内容物は新規生成時にのみ設定され、毎日の補充は行いません。
 
 <a id="customobjectdrops"></a>
 
 ## CustomObjectDrops
 
-対応する破壊可能Objectに追加ドロップを設定するData Assetです。バニラの通常ドロップを置き換えたり無効にしたりする機能ではなく、`CustomObjectSpawns` で生成したObject以外にも使用できます。
+対応する破壊可能Objectに追加ドロップを設定するData Assetです。バニラの通常ドロップを置き換えたり無効にしたりする機能ではなく、`CustomObjectSpawns` で生成したObject以外にも使用できます。v2.1.4で追加した樽・木箱の中身は `ContainerDrops`、収納箱・宝箱の内容物は `ChestContents` を使用して指定します。これらの生成専用名称は `CustomObjectDrops` の対象名称ではありません。
 
 ### Content Patcherでの登録例
 
@@ -209,7 +443,7 @@ T's Core 2.1.2では、破壊可能なObjectに関する2つのContent Patcher�
 
 ## 対応Object名称
 
-`Items[].Item` と `Object` には以下の**T's Core独自の名称**を使用します。大文字・小文字は区別しません。翻訳された表示名や任意のItemIdではありません。表のIDは参照用です。使用時に現在のゲームデータで破壊可能な石・雑草・小枝のObjectであることを検証し、無効なIDは除外します。カリコの卵鉱脈は対象外です。
+通常の破壊可能Objectについて、`Items[].Item` と `Object` には以下の**T's Core独自の名称**を使用します。樽・木箱・箱の生成専用名称は上記の各節を参照してください。大文字・小文字は区別しません。翻訳された表示名や任意のItemIdではありません。表のIDは参照用です。使用時に現在のゲームデータで破壊可能な石・雑草・小枝のObjectであることを検証し、無効なIDは除外します。カリコの卵鉱脈は対象外です。
 
 ### 個別名称
 

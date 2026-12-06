@@ -73,7 +73,7 @@ T's Core currently provides the following systems.
 | Decoratable Cellar | Wallpaper and flooring customization for Cellar locations using map and tile properties. |
 | Custom Flooring | Configurable flooring variants, textures, previews, sounds, and randomization through `TsCore/CustomFlooring`. |
 | Custom Recipe Pages | Dedicated crafting/cooking recipe pages through `TsCore/CustomRecipePages`, with Better Crafting support. |
-| Custom Objects | Daily spawning and additional drops for supported breakable Objects through `TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops`. |
+| Custom Objects | Daily or one-time spawning of breakable Objects, forage, barrels/crates, storage and treasure chests through `TsCore/CustomObjectSpawns`, and extra drops for supported breakable Objects through `TsCore/CustomObjectDrops`. |
 | Ignore Missing Location Warnings | Changes explicitly registered retired Location warnings to TRACE. |
 | Custom Triggers | `TsCoreTimeChanged` for time-change Trigger Actions. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
@@ -277,3 +277,14 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - Added [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged), a custom trigger for in-game time changes.
 - Added [IgnoreMissingLocationWarnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings), changing explicitly registered retired Location warnings to TRACE without altering save-loading behavior.
 - Fixed the load-order-dependent Mod Name Tooltip and Better Crafting tooltip patch conflict, and the missing PublicAccessTV channels issue. See [Compatibility and Game Fixes](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes).
+
+## What changed in v2.1.3
+
+- [Position Picker](ModderGuide_PositionPicker.md): fixed unresponsive buttons when multiple pickers are displayed on a GMCM page. Each button now tracks its own click area and definition, excluding clipped portions outside the scrollable view.
+
+## What changed in v2.1.4
+
+- [Custom Objects — Spawns and Drops](ModderGuide_CustomObjects.md): expanded `TsCore/CustomObjectSpawns` with forage, breakable barrels/crates, storage chests and treasure chests with predefined contents.
+- Added `ForageItemId`, `RemoveForageAtDayEnd`, and `IgnoreFrontLayers`.
+- Added `ContainerDrops` for barrel/crate contents, `ChestContents` for chest contents, and `CanBreakAfterOpen` for optional treasure chest destruction after claiming the reward.
+- Added `SpawnOnce` for one-time spawning per definition.

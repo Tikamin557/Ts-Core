@@ -85,7 +85,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Custom Recipe Pages                       `TsCore/CustomRecipePages` によるクラフト・料理の専用レシピページとBetter Crafting対応。
 
-  Custom Objects                             `TsCore/CustomObjectSpawns`・`TsCore/CustomObjectDrops` による破壊可能Objectの毎日の生成・追加ドロップ。
+  Custom Objects                             `TsCore/CustomObjectSpawns` による破壊可能Object・採取物・樽・木箱・収納箱・宝箱の毎日または一度限りの生成と、`TsCore/CustomObjectDrops` による対応Objectの追加ドロップ。
 
   Ignore Missing Location Warnings           明示的に指定した廃止済みLocationの警告をTRACEへ変更します。
 
@@ -340,3 +340,14 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [TsCoreTimeChanged](ModderGuide_OtherFeatures.md#tscoretimechanged)：ゲーム内時刻変更時のカスタムTriggerを追加。
 - [IgnoreMissingLocationWarnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)：指定した廃止済みLocationの警告だけをTRACEへ変更。セーブ読み込み処理には影響しません。
 - Mod Name TooltipとBetter Craftingの読み込み順序に依存するツールチップパッチの競合、およびPublicAccessTVの追加番組が表示されなくなる問題を修正しました。詳細は [Compatibility and Game Fixes](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes) を参照してください。
+
+## v2.1.3 の追加・変更点
+
+- [Position Picker](ModderGuide_PositionPicker.md)：同じGMCMページに複数のPickerボタンが表示された場合に、一部のボタンがクリックに反応しない問題を修正しました。各ボタンのクリック領域と定義を個別に管理し、スクロールで見切れた部分はクリック対象外とします。
+
+## v2.1.4 の追加・変更点
+
+- [Custom Objects](ModderGuide_CustomObjects.md)：`TsCore/CustomObjectSpawns` に採取物、破壊可能な樽・木箱、初期内容物付きの収納箱・宝箱の生成を追加しました。
+- `ForageItemId`、`RemoveForageAtDayEnd`、`IgnoreFrontLayers` に対応しました。
+- `ContainerDrops` で樽・木箱の中身、`ChestContents` で収納箱・宝箱の内容物を指定でき、宝箱は `CanBreakAfterOpen` で開封後の破壊可否を設定できます。
+- `SpawnOnce` により定義単位で一度限りの生成ができます。

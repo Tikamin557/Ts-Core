@@ -533,7 +533,7 @@ tscore_cp_reload <ContentPackId>
 
 `TsCore/TerrainFeaturesButtons`（v2.1.1）はConfigSchemaを追加せずにContent PackのGMCMへ実行ボタンを登録できます。詳細は [Terrain Features](ModderGuide_TerrainFeatures.md#terrain-features-buttons) を参照してください。
 
-`TsCore/CustomObjectSpawns` と `TsCore/CustomObjectDrops`（v2.1.2）は破壊可能Objectの毎日の生成・追加ドロップを定義します。詳細は [Custom Objects](ModderGuide_CustomObjects.md) を参照してください。
+`TsCore/CustomObjectSpawns` と `TsCore/CustomObjectDrops`（v2.1.2以降）はObjectの生成・対応する破壊可能Objectの追加ドロップを定義します。v2.1.4では採取物、樽・木箱、収納箱・宝箱、一度限りの生成などにも対応しました。詳細は [Custom Objects](ModderGuide_CustomObjects.md) を参照してください。
 
 `TsCore/IgnoreMissingLocationWarnings`（v2.1.2）は明示的に登録した廃止済みLocationの警告をTRACEに変更します。詳細は [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings) を参照してください。
 

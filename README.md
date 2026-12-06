@@ -57,7 +57,8 @@ T's Core also includes optional convenience features for players, including a cu
   - GMCM translations refreshed when the game language changes
 - Custom Flooring (`TsCore/CustomFlooring`) with selectable texture variants, optional preview UI, random textures, animations, and sounds
 - Custom Recipe Pages (`TsCore/CustomRecipePages`) for crafting/cooking recipes, including Better Crafting integration
-- Daily spawning and additional drops for breakable Objects (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`), with weighted choices, limits, and seasonal weeds
+- Custom Object spawning and additional drops (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`), with weighted choices, limits, and seasonal weeds
+  - Daily or one-time spawning of breakable Objects, forage, mine-style barrels/crates, storage chests and treasure chests, with configurable contents and decorative layer handling
 - `TsCoreTimeChanged` trigger for actions on in-game time changes
 - Selective conversion of missing-location warnings to TRACE for intentionally retired Locations (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free crafting and cooking recipes with optional ingredient-section text or hiding
@@ -122,6 +123,10 @@ T's Core provides custom Data Assets which allow Content Patcher packs to regist
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.4: Expanded [Custom Objects](docs/ModderGuide_CustomObjects.md) with forage, mine-style breakable barrels/crates, storage and treasure chests, one-time spawning, decorative layer exclusions, and optional end-of-day forage cleanup.
+
+New in v2.1.3: Fixed [Position Picker](docs/ModderGuide_PositionPicker.md) buttons not responding correctly when multiple pickers are displayed on a GMCM page.
 
 New in v2.1.2: [Custom Objects](docs/ModderGuide_CustomObjects.md) for daily breakable Object spawning and additional drops; [TsCoreTimeChanged](docs/ModderGuide_OtherFeatures.md#tscoretimechanged); [IgnoreMissingLocationWarnings](docs/ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings); compatibility fixes for Mod Name Tooltip with Better Crafting, and PublicAccessTV.
 

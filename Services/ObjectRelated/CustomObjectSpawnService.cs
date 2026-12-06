@@ -17,10 +17,13 @@ namespace Ts_Core.Services.ObjectRelated
     {
         private static IMonitor monitor = null!;
 
+        // 当日生成した実体だけを記録し、回収後に同じ位置へ置かれた物は保護します。
+        private static readonly List<(GameLocation Location, Vector2 Tile, SObject Item)> expiringForage = new();
+
         // Idsは全季節の現存数判定用、SpawnIdsは当日の生成抽選用です。
-        private sealed record SpawnItem(string Name, string[] Ids, string[] SpawnIds, double Weight, int? MaxCount);
-        private sealed record SpawnArea(Rectangle Bounds, HashSet<string>? Types,
-            int? MaxCount, List<CustomObjectSpawnAmountModel> Amounts, List<SpawnItem> Items);
+        private sealed record SpawnItem(string Name, string[] Ids, string[] SpawnIds, double Weight, int? MaxCount, bool IsForage = false, CustomObjectSpawnItemModel? ChestDefinition = null);
+        private sealed record SpawnArea(Rectangle Bounds, HashSet<string>? Types, HashSet<string>? IgnoreFrontLayers, HashSet<string> ForageDecorations, bool RemoveForageAtDayEnd,
+            List<ContainerDropModel>? ContainerDrops, int? MaxCount, List<CustomObjectSpawnAmountModel> Amounts, List<SpawnItem> Items);
         private sealed record AreaState(SpawnArea Area, Dictionary<string, int> Counts);
 
         //----------------------------------------
@@ -31,7 +34,23 @@ namespace Ts_Core.Services.ObjectRelated
         internal static void Initialize(IModHelper helper, IMonitor modMonitor)
         {
             monitor = modMonitor;
+            SpawnContainerService.Initialize(helper, modMonitor);
+            SpawnChestService.Initialize(helper, modMonitor);
             helper.Events.GameLoop.DayStarted += OnDayStarted;
+            helper.Events.GameLoop.DayEnding += OnDayEnding;
+            helper.Events.GameLoop.ReturnedToTitle += (_, _) => expiringForage.Clear();
+        }
+
+        /// <summary>就寝時、期限を指定した採取物が元の位置に残っていれば取り除きます。</summary>
+        private static void OnDayEnding(object? sender, DayEndingEventArgs e)
+        {
+            if (!Context.IsMainPlayer || Context.ScreenId != 0)
+                return;
+
+            foreach (var entry in expiringForage)
+                if (entry.Location.Objects.TryGetValue(entry.Tile, out var current) && ReferenceEquals(current, entry.Item))
+                    entry.Location.Objects.Remove(entry.Tile);
+            expiringForage.Clear();
         }
 
         /// <summary>CPの当日分の更新後に、現在の定義を取得して生成します。</summary>
@@ -52,6 +71,9 @@ namespace Ts_Core.Services.ObjectRelated
                 monitor.Log($"Could not load {CustomObjectSpawnDataService.AssetName}: {ex}", LogLevel.Warn);
                 return;
             }
+
+            // SpawnOnceで生成済みの定義も、報酬箱の設定同期は先に行います。
+            SpawnChestService.RefreshSettings(definitions);
 
             foreach (var pair in definitions)
             {
@@ -85,6 +107,10 @@ namespace Ts_Core.Services.ObjectRelated
             if (location == null || back == null)
                 return;
 
+            string onceKey = $"Tikamin557.TsCore/CustomObjectSpawns/{id}";
+            if (definition.SpawnOnce && location.modData.ContainsKey(onceKey))
+                return;
+
             Season season = location.GetSeason();
             var areas = new List<(int Index, SpawnArea Area)>();
             for (int i = 0; i < definition.Areas.Count; i++)
@@ -103,7 +129,7 @@ namespace Ts_Core.Services.ObjectRelated
 
             var allIds = new HashSet<string>(areas.SelectMany(p => p.Area.Items).SelectMany(p => p.Ids), StringComparer.Ordinal);
             int remaining = GetRemaining(definition.MaxCount,
-                location.Objects.Pairs.Count(p => allIds.Contains(p.Value.QualifiedItemId)));
+                location.Objects.Pairs.Count(p => allIds.Contains(GetCountId(p.Value))));
 
             // 重複エリアについても、各エリアの上限が維持されるように現存数を共有します。
             var states = areas.Select(p => new AreaState(p.Area,
@@ -111,16 +137,18 @@ namespace Ts_Core.Services.ObjectRelated
                     .ToDictionary(itemId => itemId, _ => 0, StringComparer.Ordinal))).ToList();
             foreach (var pair in location.Objects.Pairs)
             {
+                string countId = GetCountId(pair.Value);
                 foreach (AreaState state in states)
                 {
                     if (state.Area.Bounds.Contains((int)pair.Key.X, (int)pair.Key.Y) &&
-                        state.Counts.ContainsKey(pair.Value.QualifiedItemId))
+                        state.Counts.ContainsKey(countId))
                     {
-                        state.Counts[pair.Value.QualifiedItemId]++;
+                        state.Counts[countId]++;
                     }
                 }
             }
 
+            int initialRemaining = remaining;
             for (int i = 0; i < areas.Count; i++)
             {
                 var entry = areas[i];
@@ -128,13 +156,16 @@ namespace Ts_Core.Services.ObjectRelated
                     break;
                 try
                 {
-                    SpawnInArea(location, states[i], states, ref remaining);
+                    SpawnInArea(location, id, entry.Index, states[i], states, ref remaining);
                 }
                 catch (Exception ex)
                 {
                     Warn($"{id}/Areas[{entry.Index}]", ex.Message);
                 }
             }
+
+            if (definition.SpawnOnce && remaining < initialRemaining)
+                location.modData[onceKey] = "1";
         }
 
         /// <summary>範囲をマップ内に制限し、無効な数値・Object名称を除外します。</summary>
@@ -176,14 +207,53 @@ namespace Ts_Core.Services.ObjectRelated
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in area.Items)
             {
-                if (item == null || string.IsNullOrWhiteSpace(item.Item) || !IsValidWeight(item.Weight) || item.MaxCount < 0)
+                if (item == null || (string.IsNullOrWhiteSpace(item.Item) == string.IsNullOrWhiteSpace(item.ForageItemId)) || !IsValidWeight(item.Weight) || item.MaxCount < 0)
                 {
                     Warn(id, "Ignored invalid Items entry.");
                     continue;
                 }
 
+                // 採取物は通常ObjectのIDを直接指定し、破壊可能Objectの名称とは別に検証します。
+                if (!string.IsNullOrWhiteSpace(item.ForageItemId))
+                {
+                    string forageId = item.ForageItemId.Trim();
+                    if (!forageId.StartsWith("(O)", StringComparison.Ordinal) ||
+                        ItemRegistry.GetData(forageId) is not { IsErrorItem: false } || !seen.Add(forageId))
+                    {
+                        Warn(id, $"Invalid or duplicate ForageItemId '{forageId}'.");
+                        continue;
+                    }
+                    var forageIds = new[] { forageId };
+                    items.Add(new SpawnItem(forageId, forageIds, forageIds, item.Weight, item.MaxCount, true));
+                    continue;
+                }
+
                 // グループは1つのウェイト候補として扱い、各IDの破壊可否を個別に検証します。
                 string name = item.Item.Trim();
+                if (SpawnChestService.TryGetId(name, out string chestId))
+                {
+                    if (!seen.Add(name))
+                        Warn(id, $"Duplicate Item '{name}' ignored.");
+                    else if (!SpawnChestService.Validate(chestId, item, out string error))
+                        Warn(id, $"Invalid chest '{name}': {error}");
+                    else
+                    {
+                        var chestIds = new[] { chestId };
+                        items.Add(new SpawnItem(name, chestIds, chestIds, item.Weight, item.MaxCount, ChestDefinition: item));
+                    }
+                    continue;
+                }
+                if (SpawnContainerService.TryGetId(name, out string containerId))
+                {
+                    if (seen.Add(name))
+                    {
+                        var idsForContainer = new[] { containerId };
+                        items.Add(new SpawnItem(name, idsForContainer, idsForContainer, item.Weight, item.MaxCount));
+                    }
+                    else
+                        Warn(id, $"Duplicate Item '{name}' ignored.");
+                    continue;
+                }
                 var resolved = CustomObjectNameService.Resolve(name);
                 if (resolved.Count == 0)
                 {
@@ -214,10 +284,25 @@ namespace Ts_Core.Services.ObjectRelated
                 return null;
             }
 
+            if (area.ContainerDrops?.Any(p => p == null || string.IsNullOrWhiteSpace(p.ItemId) ||
+                p.Amount <= 0 || !double.IsFinite(p.Chance) || p.Chance < 0 || p.Chance > 1 ||
+                ItemRegistry.GetData(p.ItemId) is not { IsErrorItem: false }) == true)
+            {
+                Warn(id, "Invalid ContainerDrops entry.");
+                return null;
+            }
+
             var types = area.AllowedTileTypes == null ? null : new HashSet<string>(
                 area.AllowedTileTypes.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()),
                 StringComparer.Ordinal);
-            return new SpawnArea(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1), types, area.MaxCount, amounts, items);
+            // 1つの設定から、全候補に適用する前景と採取物だけに適用する装飾を分けます。
+            var layers = (area.IgnoreFrontLayers ?? new()).Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name.Trim()).ToArray();
+            var ignored = layers.Where(name => name.StartsWith("Front", StringComparison.Ordinal) ||
+                name.StartsWith("AlwaysFront", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+            var decorations = layers.Where(name => name.StartsWith("Buildings", StringComparison.Ordinal) &&
+                name.Length > 9 && name.Skip(9).All(char.IsDigit)).ToHashSet(StringComparer.Ordinal);
+            return new SpawnArea(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1), types, ignored, decorations, area.RemoveForageAtDayEnd, area.ContainerDrops, area.MaxCount, amounts, items);
         }
 
         //----------------------------------------
@@ -225,7 +310,7 @@ namespace Ts_Core.Services.ObjectRelated
         //----------------------------------------
 
         /// <summary>対象Objectの現存数を確認し、空きタイルに1個ずつ抽選して生成します。</summary>
-        private static void SpawnInArea(GameLocation location, AreaState state,
+        private static void SpawnInArea(GameLocation location, string definitionId, int areaIndex, AreaState state,
             List<AreaState> allStates, ref int locationRemaining)
         {
             SpawnArea area = state.Area;
@@ -244,7 +329,7 @@ namespace Ts_Core.Services.ObjectRelated
             for (int x = area.Bounds.Left; x < area.Bounds.Right; x++)
             {
                 var tile = new Vector2(x, y);
-                if (CanSpawnAt(location, tile, area.Types))
+                if (CanSpawnAt(location, tile, area, area.Items.Any(p => p.IsForage)))
                     candidates.Add(tile);
             }
 
@@ -259,14 +344,14 @@ namespace Ts_Core.Services.ObjectRelated
                 candidates[index] = candidates[^1];
                 candidates.RemoveAt(candidates.Count - 1);
                 // 他のObject追加処理によって占有された場合にも上書きしません。
-                if (!CanSpawnAt(location, tile, area.Types))
+                if (!CanSpawnAt(location, tile, area, area.Items.Any(p => p.IsForage)))
                     continue;
 
                 // 範囲が重複する場合は、他のエリアの上限も超えないItemだけを抽選します。
                 var overlapping = allStates.Where(p => p.Area.Bounds.Contains((int)tile.X, (int)tile.Y)).ToList();
                 // 先に名称を抽選し、その後に現在の上限を満たす外見を均等抽選します。
                 // 個別名称とグループ名称が重複しても、該当する全上限を守ります。
-                var choices = available.Select(p => (Item: p, Ids: p.SpawnIds
+                var choices = available.Where(p => p.IsForage || area.ForageDecorations.Count == 0 || CanSpawnAt(location, tile, area, false)).Select(p => (Item: p, Ids: p.SpawnIds
                     .Where(itemId => overlapping.All(other => CanAddItem(other, itemId))).ToArray()))
                     .Where(p => p.Ids.Length > 0).ToList();
                 if (choices.Count == 0)
@@ -275,12 +360,31 @@ namespace Ts_Core.Services.ObjectRelated
                 var selected = PickWeighted(choices, p => p.Item.Weight);
                 string itemId = selected.Ids.Length == 1 ? selected.Ids[0] :
                     selected.Ids[Game1.random.Next(selected.Ids.Length)];
-                if (ItemRegistry.Create(itemId, allowNull: true) is not SObject obj ||
-                    !CustomObjectNameService.IsSupported(obj, itemId))
+                SObject? obj;
+                if (selected.Item.ChestDefinition != null)
+                    obj = SpawnChestService.Create(tile, itemId, selected.Item.ChestDefinition);
+                else if (SpawnContainerService.IsContainerId(itemId))
+                    obj = SpawnContainerService.Create(tile, itemId, area.ContainerDrops);
+                else
+                {
+                    obj = ItemRegistry.Create(itemId, allowNull: true) as SObject;
+                    if (obj == null || (!selected.Item.IsForage && !CustomObjectNameService.IsSupported(obj, itemId)))
+                        continue;
+                }
+
+                if (obj == null)
                     continue;
 
+                if (selected.Item.IsForage)
+                {
+                    obj.IsSpawnedObject = true;
+                    obj.CanBeGrabbed = true;
+                }
+                SpawnChestService.BindTreasureSource(obj, definitionId, areaIndex);
                 obj.TileLocation = tile;
                 location.Objects.Add(tile, obj);
+                if (selected.Item.IsForage && area.RemoveForageAtDayEnd)
+                    expiringForage.Add((location, tile, obj));
                 foreach (AreaState other in overlapping)
                 {
                     if (other.Counts.ContainsKey(itemId))
@@ -290,6 +394,10 @@ namespace Ts_Core.Services.ObjectRelated
                 spawned++;
             }
         }
+
+        /// <summary>報酬箱と樽・木箱は専用の識別子、それ以外は通常のItemIdで数えます。</summary>
+        private static string GetCountId(SObject obj) =>
+            SpawnChestService.IsTreasure(obj) ? SpawnChestService.Treasure : SpawnContainerService.CountId(obj);
 
         /// <summary>グループに含まれる全IDの現存数を合計します。</summary>
         private static int CountItem(AreaState state, SpawnItem item) =>
@@ -334,7 +442,7 @@ namespace Ts_Core.Services.ObjectRelated
         //----------------------------------------
 
         /// <summary>Back系のタイルだけが存在し、既存の配置や水と衝突しない座標を許可します。</summary>
-        private static bool CanSpawnAt(GameLocation location, Vector2 tile, HashSet<string>? types)
+        private static bool CanSpawnAt(GameLocation location, Vector2 tile, SpawnArea area, bool allowForageDecorations)
         {
             int x = (int)tile.X;
             int y = (int)tile.Y;
@@ -344,14 +452,15 @@ namespace Ts_Core.Services.ObjectRelated
 
             foreach (Layer layer in location.Map.Layers)
             {
-                if (!IsBackLayer(layer.Id) && HasTile(layer, x, y))
+                if (!IsBackLayer(layer.Id) && area.IgnoreFrontLayers?.Contains(layer.Id) != true &&
+                    !(allowForageDecorations && area.ForageDecorations.Contains(layer.Id)) && HasTile(layer, x, y))
                     return false;
             }
 
-            if (types != null && !types.Contains("All", StringComparer.OrdinalIgnoreCase))
+            if (area.Types != null && !area.Types.Contains("All", StringComparer.OrdinalIgnoreCase))
             {
                 string? type = location.doesTileHaveProperty(x, y, "Type", "Back");
-                if (!types.Contains(type ?? "None"))
+                if (!area.Types.Contains(type ?? "None"))
                     return false;
             }
 

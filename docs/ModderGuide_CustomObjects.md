@@ -1,17 +1,21 @@
-# Custom Objects — Spawns and Drops (v2.1.2)
+# Custom Objects — Spawns and Drops (v2.1.4)
 
 ← [Modder Guide](ModderGuide.md) | [README](../README.md)
 
-T's Core 2.1.2 provides two Content Patcher Data Assets for breakable Objects:
+T's Core introduced two Content Patcher Data Assets in v2.1.2 and expanded spawning in v2.1.4:
 
-- `TsCore/CustomObjectSpawns`: daily spawning of breakable Objects in configurable areas.
+- `TsCore/CustomObjectSpawns`: daily or one-time spawning of breakable Objects, forage, barrels, crates, storage chests, and treasure chests in configurable areas.
 - `TsCore/CustomObjectDrops`: additional item drops when supported Objects are destroyed.
 
-The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. Require T's Core v2.1.2 or later in your Content Pack's manifest.
+The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. The original breakable Object spawning and additional drops require v2.1.2 or later. For the new v2.1.4 features described below, set `MinimumVersion: "2.1.4"` on the T's Core dependency in your Content Pack's manifest.
 
 ## Contents
 
 - [CustomObjectSpawns](#customobjectspawns)
+    - [Forage spawning](#forage-spawning)
+    - [Breakable barrels and crates](#breakable-containers)
+    - [Storage chests and treasure chests](#chests)
+    - [One-time spawning](#one-time-spawning)
 - [CustomObjectDrops](#customobjectdrops)
 - [Supported Object names](#supported-object-names)
 - [Seasonal weeds](#seasonal-weeds)
@@ -20,7 +24,7 @@ The systems are independent. Additional drops can also be configured for support
 
 ## CustomObjectSpawns
 
-At the start of each day, after Content Patcher's normal daily updates, T's Core processes the current definitions. Only the host's primary screen performs spawning in multiplayer. Existing Objects are not removed or replaced by this system.
+At the start of each day, after Content Patcher's normal daily updates, T's Core processes the current definitions. Only the host's primary screen performs spawning in multiplayer. Spawning does not remove or replace existing Objects (the optional end-of-day forage cleanup is described below).
 
 ### Content Patcher registration example
 
@@ -107,6 +111,7 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 |---|---|---|
 | `Location` | Required | Internal name of the target Location, not the map asset path or translated display name. |
 | `MaxCount` | Unlimited | Maximum number of existing Objects whose IDs match any valid `Items` entry in this definition, across the entire Location (including outside the defined areas). |
+| `SpawnOnce` | `false` | Spawn only on the first day with at least one successful placement, tracked by Location and definition key (v2.1.4). |
 | `Areas` | Required | One or more area definitions, processed in list order. |
 
 ### Area properties (`Areas`)
@@ -115,6 +120,9 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 |---|---|---|
 | `StartX`, `StartY`, `EndX`, `EndY` | Entire Back layer | Inclusive rectangular tile coordinates. Specify all four or omit all four. Bounds are clipped to the map; reversed or empty areas are ignored. |
 | `AllowedTileTypes` | All | List of allowed `Type` values on the Back layer. `All` allows any Type; `None` allows a missing Type. Omitted or `null` means all Types; an empty list permits none. Type values are case-sensitive except `All`. |
+| `IgnoreFrontLayers` | None | Exact decorative layer names excluded from the spawn layer check (v2.1.4). |
+| `RemoveForageAtDayEnd` | `false` | Remove uncollected forage spawned that day at day end (v2.1.4). |
+| `ContainerDrops` | Normal drops | Independent drop entries for each generated barrel/crate (v2.1.4). |
 | `MaxCount` | Unlimited | Maximum combined count of matching Objects within this area. |
 | `SpawnAmounts` | Required | Weighted choices for how many new Objects to attempt to spawn each day. |
 | `Items` | Required | Weighted choices for the Object to spawn, selected separately for each new Object. |
@@ -125,7 +133,10 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 |---|---|---|---|
 | `SpawnAmounts` | `Amount` | `0` | Non-negative number of new Objects to attempt to spawn; `0` means no spawning for the area that day. |
 | `SpawnAmounts` | `Weight` | `1` | Relative selection weight. |
-| `Items` | `Item` | Required | Supported individual or group name from the [Object name list](#supported-object-names), not a QualifiedItemId. |
+| `Items` | `Item` | Exclusive with `ForageItemId` | Supported individual/group name from the [Object name list](#supported-object-names), or spawn-only barrel/crate/chest name below; not a QualifiedItemId. |
+| `Items` | `ForageItemId` | Exclusive with `Item` | Qualified Object ID to spawn as forage (v2.1.4). |
+| `Items` | `ChestContents` | Empty for storage chests | Initial chest contents; exactly one entry for TreasureChest (v2.1.4). |
+| `Items` | `CanBreakAfterOpen` | `false` | Allow a TreasureChest to be destroyed after its reward is claimed (v2.1.4). |
 | `Items` | `Weight` | `1` | Relative selection weight for the name (not for each ID in the group). |
 | `Items` | `MaxCount` | Unlimited | Maximum combined existing count of all IDs belonging to this name within the area. |
 
@@ -135,13 +146,236 @@ Weights must be finite and non-negative; `0` excludes a choice from selection. T
 
 ### Eligible tiles
 
-A tile must have a tile on `Back`. Additional `Back` layers with a numeric suffix (such as `Back2` or `Back-1`) are allowed, but a tile on any other layer (including `Buildings`, `Front`, or `AlwaysFront`) blocks spawning. The Back Type filter also applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. This is not a general item-placement system: only the registered breakable stone, weed and twig Object types are accepted, subject to runtime validation. Trees, stumps/logs and boulders represented by TerrainFeatures or ResourceClumps are not supported.
+A tile must have a tile on `Back`. Additional `Back` layers with a numeric suffix (such as `Back2` or `Back-1`) are allowed, but other layers normally block spawning. `IgnoreFrontLayers` accepts exact, case-sensitive layer names. Named layers starting with `Front` or `AlwaysFront` are ignored for all spawn candidates; named numbered `Buildings` layers (e.g. `Buildings2`, `Buildings7`) are ignored only for forage candidates. The base `Buildings` layer cannot be ignored.
+
+The Back Type filter still applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. Trees, stumps/logs and boulders represented by TerrainFeatures or ResourceClumps are not supported.
+
+<a id="forage-spawning"></a>
+
+### Forage spawning (v2.1.4)
+
+Use `ForageItemId` instead of `Item` to spawn a pickable Object. Use a valid qualified Object ID starting with `(O)`, including supported custom Objects registered in game data. Do not specify both fields in one entry. The Object is marked as spawned forage and can be picked up; it is not a placed storage item or a general-purpose BigCraftable.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveForage": {
+            "Location": "Custom_ExampleCave",
+            "Areas": [
+                {
+                    "StartX": 5,
+                    "StartY": 5,
+                    "EndX": 10,
+                    "EndY": 8,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "IgnoreFrontLayers": [
+                        "Front2",
+                        "Buildings2"
+                    ],
+                    "RemoveForageAtDayEnd": true,
+                    "MaxCount": 1,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "ForageItemId": "(O)16",
+                            "Weight": 1
+                        },
+                        {
+                            "ForageItemId": "(O)18",
+                            "Weight": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+This creates up to one forage item in the area at a time, choosing between Wild Horseradish and Daffodil with equal weights. With `RemoveForageAtDayEnd: true`, only forage spawned by this area that day and still present at its original tile is removed when the day ends. A replacement Object placed after pickup is not removed. The next day can select a different item. With the option omitted or false, uncollected forage is not removed by this feature.
+
+<a id="breakable-containers"></a>
+
+### Breakable barrels and crates (v2.1.4)
+
+Use `MineBarrel` or `MineCrate` in `Items[].Item` to create mine-style breakable containers. These are distinct names for spawn counts, even though the game uses the same base Object ID. Their appearance, durability and breaking behavior persist across save/reload.
+
+`ContainerDrops` belongs to the area, not to individual Items entries. Each entry is rolled independently when each new barrel or crate is created, so a container can hold multiple rewards or none. The results are saved and released once when destroyed by tools or explosions.
+
+| Property | Default | Description |
+|---|---|---|
+| `ItemId` | Required | Valid item ID (qualified ID recommended). |
+| `Amount` | `1` | Positive item count. |
+| `Chance` | `1` | Independent probability from 0 to 1 inclusive (not a relative weight). |
+
+Omit `ContainerDrops` or set it to `null` for the game's normal container drops. An explicitly empty list gives no drops. A configured list replaces the container's normal drop selection, unlike `CustomObjectDrops` which adds extra drops to supported ordinary breakable Objects. Invalid container drop entries invalidate the area.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveContainers": {
+            "Location": "Custom_ExampleCave",
+            "Areas": [
+                {
+                    "StartX": 12,
+                    "StartY": 5,
+                    "EndX": 16,
+                    "EndY": 8,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "MaxCount": 4,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 2
+                        }
+                    ],
+                    "ContainerDrops": [
+                        {
+                            "ItemId": "(O)388",
+                            "Amount": 5,
+                            "Chance": 1
+                        },
+                        {
+                            "ItemId": "(O)390",
+                            "Amount": 3,
+                            "Chance": 0.25
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "MineBarrel",
+                            "Weight": 1
+                        },
+                        {
+                            "Item": "MineCrate",
+                            "Weight": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+In this example, each generated barrel/crate contains five Wood and independently has a 25% chance to contain three Stone as well. Changing the definition does not reroll the saved contents of existing containers.
+
+<a id="chests"></a>
+
+### Storage chests and treasure chests (v2.1.4)
+
+The following names are supported in `Items[].Item` for spawning only:
+
+| Name | Type / ID |
+|---|---|
+| `Chest` | Wooden chest, `(BC)130` |
+| `StoneChest` | Stone chest, `(BC)232` |
+| `BigChest` | Big chest, `(BC)BigChest` |
+| `BigStoneChest` | Big stone chest, `(BC)BigStoneChest` |
+| `TreasureChest` | Mine-style one-time reward chest |
+
+`ChestContents` belongs to each chest Item entry. Each element specifies a valid fully qualified `ItemId` and a positive `Amount` (default 1). Normal storage chests can contain multiple entries or be empty; their contents must fit the vanilla chest capacity. Stacks are split at the item's maximum stack size. Storage chests retain normal storage and interaction behavior.
+
+A `TreasureChest` requires exactly one content entry whose amount fits one stack. Interacting with it grants its reward once, with the normal held-up-item behavior rather than opening storage or affecting mine progression. If the player's inventory cannot accept the reward, it remains in the chest. Opened chests remain visually open across save/reload and cannot accept items.
+
+By default a treasure chest cannot be destroyed. Set `CanBreakAfterOpen: true` to allow destruction by heavy-hitting tools or explosions only after claiming the reward; the chest itself does not drop as an item. The setting is synchronized for existing treasure chests when the asset changes, on load and at day start, as long as their original definition and area can still be matched. Keep the entry ID and area list order stable. If the definition is absent (e.g. a Content Patcher `When` condition is false), the saved setting is retained. Changing the definition does not refill an opened chest or replace its reward.
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_CaveRewards": {
+            "Location": "Custom_ExampleCave",
+            "SpawnOnce": true,
+            "Areas": [
+                {
+                    "StartX": 20,
+                    "StartY": 5,
+                    "EndX": 20,
+                    "EndY": 5,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "BigStoneChest",
+                            "ChestContents": [
+                                {
+                                    "ItemId": "(BC)163",
+                                    "Amount": 4
+                                },
+                                {
+                                    "ItemId": "(O)388",
+                                    "Amount": 10
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "StartX": 22,
+                    "StartY": 5,
+                    "EndX": 22,
+                    "EndY": 5,
+                    "AllowedTileTypes": [
+                        "All"
+                    ],
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "TreasureChest",
+                            "ChestContents": [
+                                {
+                                    "ItemId": "(O)72",
+                                    "Amount": 1
+                                }
+                            ],
+                            "CanBreakAfterOpen": true
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+This example attempts to place a big stone chest containing four Casks and ten Wood and a separate treasure chest containing one Diamond, each at a fixed tile. The definition uses `SpawnOnce`, so choose separate definition IDs if each chest must be retried independently when its tile is blocked.
+
+<a id="one-time-spawning"></a>
+
+### One-time spawning (v2.1.4)
+
+Set `SpawnOnce: true` on the definition, outside `Areas`. Spawning is attempted at day start until at least one Object is successfully placed. All areas in that definition are processed on that day, then the successful spawn history is saved in the Location's modData using the definition key. Subsequent days skip spawning for that definition, even after the generated Objects are removed. A day with zero successful placements does not consume the opportunity. This is not a per-item or per-area guarantee.
+
+Separate definition keys have independent histories. Keep keys stable to avoid unintentionally spawning one-time rewards again. Temporarily disabling the definition or toggling the option does not erase saved history. With `SpawnOnce: false` (default), normal daily spawning continues subject to the usual limits. Initial chest contents are assigned only on creation, not replenished daily.
 
 <a id="customobjectdrops"></a>
 
 ## CustomObjectDrops
 
-Use this asset to add extra item drops to supported breakable Objects. It does not replace or disable the vanilla drop logic, and it is not limited to Objects registered in `CustomObjectSpawns`.
+Use this asset to add extra item drops to supported breakable Objects. It does not replace or disable the vanilla drop logic, and it is not limited to Objects registered in `CustomObjectSpawns`. The v2.1.4 barrel/crate contents use `ContainerDrops`, and storage/treasure chest contents use `ChestContents` instead; these spawn-only names are not supported targets of `CustomObjectDrops`.
 
 ### Content Patcher registration example
 
@@ -209,7 +443,7 @@ Supported destruction paths are the vanilla stone/node destruction handler, succ
 
 ## Supported Object names
 
-Use the following **T's Core names** for `Items[].Item` and `Object`. They are case-insensitive; they are not translated display names or arbitrary item IDs. The IDs in the tables are reference information. Every resolved ID is checked against current game data to ensure it represents a supported breakable stone, weed, or twig Object. Unsupported or unavailable IDs are skipped. Calico Egg nodes are excluded.
+For ordinary breakable Objects, use the following **T's Core names** for `Items[].Item` and `Object`. See the preceding sections for the spawn-only barrel, crate and chest names. They are case-insensitive; they are not translated display names or arbitrary item IDs. The IDs in the tables are reference information. Every resolved ID is checked against current game data to ensure it represents a supported breakable stone, weed, or twig Object. Unsupported or unavailable IDs are skipped. Calico Egg nodes are excluded.
 
 ### Individual names
 

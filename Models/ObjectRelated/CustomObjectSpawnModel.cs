@@ -11,6 +11,9 @@
         /// <summary>全エリアの対象ItemIdをロケーション全体で合計した上限です。省略時は上限なしです。</summary>
         public int? MaxCount { get; set; }
 
+        /// <summary>最初に1個以上配置した日のみ生成します。履歴はロケーションと定義キーごとに保存します。</summary>
+        public bool SpawnOnce { get; set; }
+
         /// <summary>エリアごとの生成定義です。</summary>
         public List<CustomObjectSpawnAreaModel> Areas { get; set; } = new();
     }
@@ -30,6 +33,15 @@
         /// <summary>許可するBackのTypeです。Allは全Type、NoneはType未設定、nullはAllと同じです。</summary>
         public List<string>? AllowedTileTypes { get; set; }
 
+        /// <summary>配置判定から除外する装飾レイヤーの正確な名前です。Front・AlwaysFront系は全候補、番号付きBuildingsは採取物だけに適用します。</summary>
+        public List<string>? IgnoreFrontLayers { get; set; }
+
+        /// <summary>当日生成した未回収の採取物を就寝時に取り除きます。</summary>
+        public bool RemoveForageAtDayEnd { get; set; }
+
+        /// <summary>樽・木箱に入れるアイテムの独立抽選です。省略時はゲーム標準のドロップです。</summary>
+        public List<ContainerDropModel>? ContainerDrops { get; set; }
+
         /// <summary>対象ItemIdのエリア内合計上限です。省略時は上限なしです。</summary>
         public int? MaxCount { get; set; }
 
@@ -38,6 +50,15 @@
 
         /// <summary>生成するObjectを1個ずつ抽選する候補です。</summary>
         public List<CustomObjectSpawnItemModel> Items { get; set; } = new();
+    }
+
+    /// <summary>樽・木箱1個に対して個別に抽選する中身です。</summary>
+    public sealed class ContainerDropModel
+    {
+        public string ItemId { get; set; } = "";
+        public int Amount { get; set; } = 1;
+        /// <summary>抽選確率（0～1）。</summary>
+        public double Chance { get; set; } = 1;
     }
 
     /// <summary>生成数とその抽選ウェイトです。</summary>
@@ -52,11 +73,23 @@
     /// <summary>生成する通常Objectと抽選条件です。</summary>
     public sealed class CustomObjectSpawnItemModel
     {
-        /// <summary>破壊可能Objectの個別名称またはグループ名称です。</summary>
+        /// <summary>破壊可能Objectまたは箱の個別名称・グループ名称です。</summary>
         public string Item { get; set; } = "";
+        /// <summary>拾える通常Objectの完全修飾IDです。Itemとはどちらか片方を指定します。</summary>
+        public string? ForageItemId { get; set; }
+        /// <summary>箱の初期内容物です。TreasureChestでは1種類のみ指定できます。</summary>
+        public List<ChestContentModel>? ChestContents { get; set; }
+        /// <summary>TreasureChestの中身を受け取った後に破壊を許可します。既存の箱にも現在の設定を反映します。</summary>
+        public bool CanBreakAfterOpen { get; set; }
         /// <summary>相対抽選ウェイトです。0は抽選対象外です。</summary>
         public double Weight { get; set; } = 1;
         /// <summary>この名称に対応する全ItemIdのエリア内合計上限です。省略時は上限なしです。</summary>
         public int? MaxCount { get; set; }
+    }
+    /// <summary>箱の初期内容物を完全修飾IDと個数で指定します。</summary>
+    public sealed class ChestContentModel
+    {
+        public string ItemId { get; set; } = "";
+        public int Amount { get; set; } = 1;
     }
 }

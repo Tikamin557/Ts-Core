@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 using StardewValley.Menus;
 using System.Collections;
@@ -39,13 +40,17 @@ namespace Ts_Core.Services.ContentPatcherRelated
         }
 
 
-        private static Rectangle ButtonBounds;
-        private static long ButtonLastDrawTick;
-        private static string? ButtonContentPackId;
-        private static PositionPickerDefinition? ButtonDefinition;
+        /// <summary>現在のGMCM描画で表示されたボタンとHover Textを、分割画面ごとに保持します。</summary>
+        private sealed class ButtonDrawState
+        {
+            public long Tick = -1;
+            public IClickableMenu? Menu;
+            public readonly List<(Rectangle Bounds, PositionPickerDefinition Definition)> Buttons = new();
+            public string? HoverText;
+            public PositionPickerDefinition? HoverDefinition;
+        }
 
-        private static string? ButtonHoverText;
-        private static long ButtonHoverDrawTick;
+        private static readonly PerScreen<ButtonDrawState> ButtonStates = new(() => new ButtonDrawState());
 
         //----------------------------------------
         // サービス状態
@@ -82,6 +87,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
 
             helper.Events.Input.ButtonPressed += OnButtonPressed;
             helper.Events.Input.CursorMoved += OnCursorMoved;
+            helper.Events.Display.RenderingActiveMenu += OnRenderingActiveMenu;
             helper.Events.Display.RenderedActiveMenu += OnRenderedActiveMenu;
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
             helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
@@ -404,36 +410,75 @@ namespace Ts_Core.Services.ContentPatcherRelated
         // GMCMボタン
         //----------------------------------------
 
+        /// <summary>描画開始時に前回のボタン情報を破棄し、現在表示されるボタンだけをクリック対象にします。</summary>
+        private static void OnRenderingActiveMenu(
+            object? sender,
+            RenderingActiveMenuEventArgs e)
+        {
+            ButtonDrawState state = ButtonStates.Value;
+            state.Tick = Game1.ticks;
+            state.Menu = GetCurrentMenuInstance();
+            state.Buttons.Clear();
+            state.HoverText = null;
+            state.HoverDefinition = null;
+        }
+
+        /// <summary>GMCMを一覧やタイトル画面から開いた場合も、実際の子メニューを取得します。</summary>
+        private static IClickableMenu? GetCurrentMenuInstance()
+        {
+            IClickableMenu? menu = Game1.activeClickableMenu is TitleMenu
+                ? TitleMenu.subMenu
+                : Game1.activeClickableMenu;
+
+            while (menu?.GetChildMenu() is IClickableMenu child)
+                menu = child;
+
+            return menu;
+        }
+
+        /// <summary>ボタンごとにクリック領域とPicker定義を保持し、従来の見た目で描画します。</summary>
         private static void DrawGmcmButton(
             SpriteBatch spriteBatch,
             Vector2 position,
             PositionPickerDefinition definition)
         {
-            ButtonBounds = new Rectangle(
+            Rectangle bounds = new Rectangle(
                 (int)position.X,
                 (int)position.Y,
                 ButtonWidth,
                 ButtonHeight);
 
-            ButtonLastDrawTick = Game1.ticks;
-            ButtonContentPackId = definition.ContentPackId;
-            ButtonDefinition = definition;
+            // GMCMのスクロール領域から見切れている部分はクリック対象に含めません。
+            Rectangle visible = Rectangle.Intersect(
+                bounds,
+                new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height));
+            // GMCMのTableはUI座標系のScissorRectangleで行をクリップしています。
+            visible = Rectangle.Intersect(visible, spriteBatch.GraphicsDevice.ScissorRectangle);
+
+            ButtonDrawState state = ButtonStates.Value;
+            if (state.Tick == Game1.ticks
+                && state.Menu != null
+                && visible.Width > 0
+                && visible.Height > 0)
+            {
+                state.Buttons.Add((visible, definition));
+            }
 
             bool available =
                 Context.IsWorldReady
                 && IsTargetLocation(definition);
 
             Point mouse = Game1.getMousePosition();
-            bool hover = ButtonBounds.Contains(mouse);
+            bool hover = state.Menu != null && visible.Contains(mouse);
 
             float alpha = available ? (hover ? 1f : 0.9f) : 0.45f;
 
             IClickableMenu.drawTextureBox(
                 spriteBatch,
-                ButtonBounds.X,
-                ButtonBounds.Y,
-                ButtonBounds.Width,
-                ButtonBounds.Height,
+                bounds.X,
+                bounds.Y,
+                bounds.Width,
+                bounds.Height,
                 available ? Color.White * alpha : Color.White);
 
             // 無効時にボタン全体を半透明化すると、drawTextureBoxの影が
@@ -443,10 +488,10 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 spriteBatch.Draw(
                     Game1.fadeToBlackRect,
                     new Rectangle(
-                        ButtonBounds.X + 4,
-                        ButtonBounds.Y + 4,
-                        ButtonBounds.Width - 8,
-                        ButtonBounds.Height - 8),
+                        bounds.X + 4,
+                        bounds.Y + 4,
+                        bounds.Width - 8,
+                        bounds.Height - 8),
                     Color.White * 0.45f);
             }
 
@@ -464,18 +509,18 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 Game1.smallFont,
                 text,
                 new Vector2(
-                    ButtonBounds.Center.X - textSize.X / 2f,
-                    ButtonBounds.Center.Y - textSize.Y / 2f),
+                    bounds.Center.X - textSize.X / 2f,
+                    bounds.Center.Y - textSize.Y / 2f),
                 Game1.textColor * alpha);
 
             // 左側の項目名はGMCM標準Tooltipに任せ、
             // ボタン上だけ現在の状態に応じたHover Textを最前面へ表示します。
             if (hover && Helper != null && !IsGmcmDropdownActiveOrRecentlyClosed())
             {
-                ButtonHoverText = GetButtonTooltip(
+                state.HoverText = GetButtonTooltip(
                     definition,
                     Helper);
-                ButtonHoverDrawTick = Game1.ticks;
+                state.HoverDefinition = definition;
             }
         }
 
@@ -531,23 +576,28 @@ namespace Ts_Core.Services.ContentPatcherRelated
             object? sender,
             RenderedActiveMenuEventArgs e)
         {
-            if (ButtonHoverDrawTick != Game1.ticks
-                || string.IsNullOrWhiteSpace(ButtonHoverText)
-                || GmcmApi == null
-                || string.IsNullOrWhiteSpace(ButtonContentPackId))
+            ButtonDrawState state = ButtonStates.Value;
+            if (state.Tick != Game1.ticks
+                || state.Menu == null
+                || !ReferenceEquals(GetCurrentMenuInstance(), state.Menu)
+                || string.IsNullOrWhiteSpace(state.HoverText)
+                || state.HoverDefinition == null
+                || GmcmApi == null)
             {
                 return;
             }
 
-            string text = ButtonHoverText;
-            ButtonHoverText = null;
+            string text = state.HoverText;
+            PositionPickerDefinition definition = state.HoverDefinition;
+            state.HoverText = null;
+            state.HoverDefinition = null;
 
             if (!GmcmApi.TryGetCurrentMenu(
                     out IManifest currentMod,
                     out _)
                 || !string.Equals(
                     currentMod.UniqueID,
-                    ButtonContentPackId,
+                    definition.ContentPackId,
                     StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -661,10 +711,12 @@ namespace Ts_Core.Services.ContentPatcherRelated
             // GMCMボタン
             //----------------------------------------
 
+            ButtonDrawState state = ButtonStates.Value;
             if (e.Button != SButton.MouseLeft
-                || ButtonDefinition == null
-                || ButtonContentPackId == null
-                || Game1.ticks > ButtonLastDrawTick + 1
+                || state.Menu == null
+                || state.Buttons.Count == 0
+                || Game1.ticks > state.Tick + 1
+                || !ReferenceEquals(GetCurrentMenuInstance(), state.Menu)
                 || GmcmApi == null)
             {
                 return;
@@ -672,11 +724,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
 
             if (!GmcmApi.TryGetCurrentMenu(
                     out IManifest currentMod,
-                    out _)
-                || !string.Equals(
-                    currentMod.UniqueID,
-                    ButtonContentPackId,
-                    StringComparison.OrdinalIgnoreCase))
+                    out _))
             {
                 return;
             }
@@ -685,11 +733,25 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 Utility.ModifyCoordinatesForUIScale(
                     e.Cursor.ScreenPixels);
 
-            if (!ButtonBounds.Contains(
-                    cursorPosition.ToPoint()))
+            // 最後に描画されたボタンから順に判定し、クリックされた定義を個別に取得します。
+            PositionPickerDefinition? definition = null;
+            Point cursor = cursorPosition.ToPoint();
+            for (int i = state.Buttons.Count - 1; i >= 0; i--)
             {
-                return;
+                var button = state.Buttons[i];
+                if (button.Bounds.Contains(cursor)
+                    && string.Equals(
+                        currentMod.UniqueID,
+                        button.Definition.ContentPackId,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    definition = button.Definition;
+                    break;
+                }
             }
+
+            if (definition == null)
+                return;
 
             // GMCMのドロップダウンがボタンの上に展開されている場合、
             // 選択肢のクリックをPosition Pickerの起動として扱わない。
@@ -697,7 +759,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
                 return;
 
             if (!Context.IsWorldReady
-                || !IsTargetLocation(ButtonDefinition))
+                || !IsTargetLocation(definition))
             {
                 Game1.playSound("cancel");
                 return;
@@ -714,7 +776,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
             }
 
             ReturnGmcmMenu = gmcmMenu;
-            PendingDefinition = ButtonDefinition;
+            PendingDefinition = definition;
             PickerStartPending = true;
             PickerStartAfterTick = Game1.ticks + 2;
 
@@ -1306,6 +1368,7 @@ namespace Ts_Core.Services.ContentPatcherRelated
             PickerStartPending = false;
             PendingDefinition = null;
             ReturnGmcmMenu = null;
+            ButtonStates.ResetAllScreens();
             StopPicker();
         }
 

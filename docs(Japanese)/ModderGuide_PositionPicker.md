@@ -102,6 +102,8 @@ Position Pickerはプレイヤーを対象Locationへ自動ワープしません
 
 v1.9.4から、GMCMのドロップダウンがPickerボタンに重なっていても、項目のクリック・長押しでPickerが誤作動しないようになりました。ドロップダウン表示中はPickerボタンのHover Textも表示されません。
 
+v2.1.3では、同じGMCMページに複数のPickerボタンを配置した場合に一部のボタンが反応しない問題を修正しました。それぞれのボタンのクリック領域・定義を個別に管理し、スクロール領域から見切れた部分はクリック対象に含めません。複数のPickerを使用するContent PackではT's Coreの最低バージョンを2.1.3以降に設定してください。
+
 `XField`、`YField`、`Location`、`PreviewMap` は必須です。不正な定義は無視され、SMAPIログへWarningが出力されます。
 
 ## Preview MapとAnchor

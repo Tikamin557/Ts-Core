@@ -143,6 +143,7 @@ namespace Ts_Core
             // Custom Object Drops
             CustomObjectDropService.Initialize(helper, Monitor);
             CustomObjectDropPatch.Apply(harmony, Monitor);
+            SpawnChestPatch.Apply(harmony, Monitor);
 
             // Cellar内でバニラの壁紙・床材アイテムを使用可能にします。
             TsCoreDecoratableCellarItemPatch.Apply(harmony, Monitor);
