@@ -341,13 +341,9 @@ The value must be `0` or greater.
 
 If this argument is omitted, T's Core uses the default blackout duration for the selected Warp Action.
 
-Current default:
+The default is 0 ms for normal warps and 100 ms for both magic warp types.
 
-```text
-100 ms
-```
-
-A value of `0` performs the warp immediately after the screen becomes fully black.
+Starting in v2.1.5, normal warps with `BlackoutDurationMs: 0` (including the default) use only the vanilla fade and vanilla player-control handling. Positive durations and magic warps retain the existing custom effect path.
 
 ---
 
@@ -399,7 +395,7 @@ The complete optional argument order is:
 | `AudioCue` | `wand` for Magic types, none for normal Warp | Audio cue played during the warp. |
 | `RepeatCount` | `1` | Number of times the audio cue is played. |
 | `IntervalMs` | `100` | Interval between repeated audio cues. |
-| `BlackoutDurationMs` | `100` | Time the screen remains completely black before warping. |
+| `BlackoutDurationMs` | `0` for normal Warp, `100` for Magic types | Time the screen remains completely black before warping. |
 | `AudioStartDelayMs` | `0` | Delay before audio playback begins. |
 
 Because these arguments are positional, preceding values must be included when specifying later options.

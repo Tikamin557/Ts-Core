@@ -146,3 +146,7 @@ To replace older furniture IDs in existing saves, see [Migration System — Furn
 ## v2.1.2 PublicAccessTV Compatibility
 
 Fixed an issue preventing PublicAccessTV's added TV channels from appearing. The Custom Furniture definitions and existing TV interactions are unchanged. See [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes).
+
+## v2.1.5 PreciseFurniture compatibility
+
+The `FishArea` display bounds are applied after PreciseFurniture recalculates the tank bounds, using the moved furniture's bounding box. Fish and decorations therefore follow pixel-level furniture placement. Per-rotation `RotationVariants.FishAreas` still work as before. No Content Pack definition changes are required.

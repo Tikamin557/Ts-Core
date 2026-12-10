@@ -351,6 +351,12 @@ namespace Ts_Core.Services.WarpRelated
                 blackoutDurationMs
                 ?? defaultBlackoutDuration;
 
+            // 通常Warpで暗転時間が0の場合は、バニラのフェードのみを使用する。
+            // 独自の暗転を重ねると、バニラのフェード中も画面が完全に暗転してしまう。
+            bool useVanillaFade =
+                effectMode == WarpEffectMode.None
+                && blackoutDuration <= 0;
+
             //----------------------------------------
             // プレイヤー操作停止
             //----------------------------------------
@@ -360,8 +366,12 @@ namespace Ts_Core.Services.WarpRelated
             bool previousFreezeControls =
                 Game1.freezeControls;
 
-            Game1.freezeControls = true;
-            player.CanMove = false;
+            // バニラのフェードを使用する場合は、操作停止・再開もゲーム側に任せる。
+            if (!useVanillaFade)
+            {
+                Game1.freezeControls = true;
+                player.CanMove = false;
+            }
 
             //----------------------------------------
             // Warp演出開始
@@ -403,6 +413,21 @@ namespace Ts_Core.Services.WarpRelated
                     audioRepeatCount,
                     audioIntervalMs,
                     audioStartDelayMs);
+            }
+
+            //----------------------------------------
+            // バニラのフェードによる通常Warp
+            //----------------------------------------
+
+            if (useVanillaFade)
+            {
+                Game1.warpFarmer(
+                    Game1.getLocationRequest(location),
+                    point.X,
+                    point.Y,
+                    direction);
+
+                return;
             }
 
             //----------------------------------------

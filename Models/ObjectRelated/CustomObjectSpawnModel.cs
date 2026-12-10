@@ -75,6 +75,8 @@
     {
         /// <summary>破壊可能Objectまたは箱の個別名称・グループ名称です。</summary>
         public string Item { get; set; } = "";
+        /// <summary>生成した設備または収納箱をツール・爆発から保護します。既存の対象設備にも現在の設定を反映します。</summary>
+        public bool PreventRemoval { get; set; }
         /// <summary>拾える通常Objectの完全修飾IDです。Itemとはどちらか片方を指定します。</summary>
         public string? ForageItemId { get; set; }
         /// <summary>箱の初期内容物です。TreasureChestでは1種類のみ指定できます。</summary>

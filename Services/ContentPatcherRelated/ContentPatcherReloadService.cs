@@ -483,7 +483,8 @@ namespace Ts_Core.Services.ContentPatcherRelated
         internal static bool ReloadContentPack(
             string contentPackId,
             IModHelper helper,
-            IMonitor monitor)
+            IMonitor monitor,
+            bool reloadTranslations = false)
         {
             //----------------------------------------
             // ID確認
@@ -562,6 +563,16 @@ namespace Ts_Core.Services.ContentPatcherRelated
                     ContentPatcherConfigReloadService
                         .GetDictionaryKeys(
                             currentConfig);
+
+                //----------------------------------------
+                // i18n再読み込み（専用コマンドのみ）
+                //----------------------------------------
+
+                if (reloadTranslations
+                    && !TryReloadTranslations(contentPack, contentPackId, monitor))
+                {
+                    return false;
+                }
 
                 //----------------------------------------
                 // content.json再読み込み
@@ -721,6 +732,106 @@ namespace Ts_Core.Services.ContentPatcherRelated
 
                 return false;
             }
+        }
+
+        //----------------------------------------
+        // i18n再読み込み
+        //----------------------------------------
+
+        /// <summary>
+        /// SMAPI標準の翻訳ファイル読み込み処理を利用し、
+        /// 指定Content Packの既存TranslationHelperに翻訳を再設定します。
+        /// </summary>
+        private static bool TryReloadTranslations(
+            object contentPack,
+            string contentPackId,
+            IMonitor monitor)
+        {
+            if (GetPropertyValue(contentPack, "ContentPack") is not IContentPack rawContentPack)
+            {
+                monitor.Log(
+                    $"Could not access the translation helper for '{contentPackId}'.",
+                    LogLevel.Warn);
+
+                return false;
+            }
+
+            // SMAPIの非公開APIはこのデバッグコマンドの実行時にのみ取得します。
+            const BindingFlags instanceFlags =
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+            Type? coreType = typeof(IModHelper).Assembly
+                .GetType("StardewModdingAPI.Framework.SCore");
+
+            object? core = coreType?
+                .GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?
+                .GetValue(null);
+
+            MethodInfo? readMethod = coreType?.GetMethod(
+                "ReadTranslationFiles",
+                instanceFlags,
+                binder: null,
+                types: new[] { typeof(string), typeof(IList<string>).MakeByRefType() },
+                modifiers: null);
+
+            ITranslationHelper translationHelper = rawContentPack.Translation;
+
+            MethodInfo? setMethod = readMethod == null
+                ? null
+                : translationHelper.GetType().GetMethod(
+                    "SetTranslations",
+                    instanceFlags,
+                    binder: null,
+                    types: new[] { readMethod.ReturnType },
+                    modifiers: null);
+
+            if (core == null || readMethod == null || setMethod == null)
+            {
+                monitor.Log(
+                    "SMAPI translation reload is unavailable. The content pack was not reloaded.",
+                    LogLevel.Warn);
+
+                return false;
+            }
+
+            // SMAPIと同じ読み込み処理で全言語の翻訳を読み直します。
+            object?[] readArguments =
+            {
+                Path.Combine(rawContentPack.DirectoryPath, "i18n"),
+                null
+            };
+
+            object? translations = readMethod.Invoke(core, readArguments);
+
+            // 読み込みエラーがある場合は既存の翻訳を保持します。
+            if (translations == null
+                || readArguments[1] is not IList<string> errors)
+            {
+                monitor.Log(
+                    $"Could not read translations for '{contentPackId}'.",
+                    LogLevel.Warn);
+
+                return false;
+            }
+
+            if (errors.Count > 0)
+            {
+                monitor.Log(
+                    $"Could not reload translations for '{contentPackId}':\n"
+                    + string.Join("\n", errors),
+                    LogLevel.Warn);
+
+                return false;
+            }
+
+            // Helperを置き換えず、CPが参照中の翻訳データを更新します。
+            setMethod.Invoke(translationHelper, new[] { translations });
+
+            monitor.Log(
+                $"Reloaded translations for '{contentPackId}'.",
+                LogLevel.Info);
+
+            return true;
         }
 
         //----------------------------------------

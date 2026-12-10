@@ -1,4 +1,7 @@
-﻿using StardewValley;
+﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewValley;
 using StardewValley.TerrainFeatures;
 
 namespace Ts_Core.Services.MapRelated.TsCoreGreenhouse
@@ -13,6 +16,23 @@ namespace Ts_Core.Services.MapRelated.TsCoreGreenhouse
         private const string NoFruitTreePropertyName = "TsCoreNoFruitTree";
 
         private const string FruitTreeGroundPropertyName = "TsCoreFruitTreeGround";
+        private const string FruitTreeGroundTexturePropertyName = "TsCoreFruitTreeGroundTexture";
+        private const int FruitTreeGroundSize = 16;
+
+        private static IMonitor? monitor;
+
+        private static readonly HashSet<string> LoggedGroundTextureWarnings = new();
+
+        // ロード失敗時に毎フレーム同じAssetを再読み込みしないための再試行間隔。
+        private static readonly Dictionary<string, long> GroundTextureRetryAfter = new();
+
+        /// <summary>
+        /// 地面Textureの警告出力を初期化します。
+        /// </summary>
+        internal static void Initialize(IMonitor logMonitor)
+        {
+            monitor = logMonitor;
+        }
 
         //----------------------------------------
         // Fruit Tree Ground
@@ -57,6 +77,109 @@ namespace Ts_Core.Services.MapRelated.TsCoreGreenhouse
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// 果樹の根元に使用するTextureと16×16のSource Rectangleを取得します。
+        /// 書式: AssetName X Y（ピクセル座標）。AssetNameのみなら0 0を使用します。
+        /// 未設定・不正な設定・ロード失敗時はVanilla描画を維持します。
+        /// </summary>
+        internal static bool TryGetFruitTreeGroundTexture(
+            FruitTree tree,
+            out Texture2D? texture,
+            out Rectangle source)
+        {
+            texture = null;
+            source = default;
+
+            GameLocation? location = tree.Location;
+            if (location?.Map == null
+                || !location.Map.Properties.TryGetValue(
+                    FruitTreeGroundTexturePropertyName,
+                    out var propertyValue))
+            {
+                return false;
+            }
+
+            string value = propertyValue?.ToString()?.Trim() ?? string.Empty;
+            if (value.Length == 0)
+                return false;
+
+            if (GroundTextureRetryAfter.TryGetValue(value, out long retryAfter)
+                && Environment.TickCount64 < retryAfter)
+            {
+                return false;
+            }
+
+            string[] parts = value.Split(
+                (char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries);
+
+            string assetName;
+            int x = 0;
+            int y = 0;
+
+            if (parts.Length == 1)
+            {
+                assetName = parts[0];
+            }
+            else if (parts.Length >= 3
+                && int.TryParse(parts[^2], out x)
+                && int.TryParse(parts[^1], out y)
+                && x >= 0
+                && y >= 0)
+            {
+                assetName = string.Join(" ", parts[..^2]);
+            }
+            else
+            {
+                WarnGroundTexture(location, value, "Expected AssetName X Y or AssetName.");
+                return false;
+            }
+
+            try
+            {
+                // GameContentのキャッシュを利用し、CPのAsset更新にも追従します。
+                // Game1.mouseCursorsや共有Textureの内容は一切変更しません。
+                Texture2D custom = Game1.content.Load<Texture2D>(assetName);
+
+                if (custom.IsDisposed
+                    || x > custom.Width - FruitTreeGroundSize
+                    || y > custom.Height - FruitTreeGroundSize)
+                {
+                    WarnGroundTexture(location, value, "The 16x16 source rectangle is outside the texture.");
+                    return false;
+                }
+
+                texture = custom;
+                source = new Rectangle(x, y, FruitTreeGroundSize, FruitTreeGroundSize);
+                GroundTextureRetryAfter.Remove(value);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                WarnGroundTexture(location, value, ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 不正なTexture設定の警告を一度だけ表示し、再試行を遅延させます。
+        /// </summary>
+        private static void WarnGroundTexture(
+            GameLocation location,
+            string value,
+            string reason)
+        {
+            GroundTextureRetryAfter[value] = Environment.TickCount64 + 5000;
+
+            if (LoggedGroundTextureWarnings.Add(value))
+            {
+                monitor?.Log(
+                    $"[{location.NameOrUniqueName}] {FruitTreeGroundTexturePropertyName} '{value}': "
+                    + $"{reason} The vanilla texture will be used instead.",
+                    LogLevel.Warn);
+            }
         }
 
         //----------------------------------------

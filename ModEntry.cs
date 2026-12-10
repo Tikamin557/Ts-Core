@@ -46,6 +46,7 @@ using Ts_Core.Services.Relationship;
 using Ts_Core.Services.ScreenshotRelated;
 using Ts_Core.Services.ShortcutPanelRelated;
 using Ts_Core.Services.TerrainFeaturesRelated;
+using Ts_Core.Services.VanillaFixes;
 using Ts_Core.Services.WarpRelated;
 using Ts_Core.Tokens;
 
@@ -144,6 +145,7 @@ namespace Ts_Core
             CustomObjectDropService.Initialize(helper, Monitor);
             CustomObjectDropPatch.Apply(harmony, Monitor);
             SpawnChestPatch.Apply(harmony, Monitor);
+            FruitTreeGrowthPatch.Apply(harmony);
 
             // Cellar内でバニラの壁紙・床材アイテムを使用可能にします。
             TsCoreDecoratableCellarItemPatch.Apply(harmony, Monitor);
@@ -641,6 +643,14 @@ namespace Ts_Core
             //----------------------------------------
 
             FarmhandMapRefreshFixService.Initialize(
+                helper,
+                Monitor);
+
+            //----------------------------------------
+            // バニラのチャット欄位置ずれ修正
+            //----------------------------------------
+
+            ChatBoxPositionFixService.Initialize(
                 helper,
                 Monitor);
         }

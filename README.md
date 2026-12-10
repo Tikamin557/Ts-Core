@@ -37,6 +37,7 @@ T's Core also includes optional convenience features for players, including a cu
   - Secret Woods visual effects and music for custom maps
   - Mounted warps into indoor maps and customizable water surface colors
   - Seasonal terrain visuals independent of greenhouse growing conditions
+  - Fruit tree growth checks that can ignore debris, and per-map fruit tree ground textures
   - FarmHouse-style ambient lighting for custom locations
   - Out-of-bounds foreground masking using `TsCoreOutOfBoundsMask`
 - Building Services for adding custom settings and visual features to buildings, including HumanDoor touch entry, flooring-aware Draw Layers, building skin textures, and per-building animation timing
@@ -50,7 +51,7 @@ T's Core also includes optional convenience features for players, including a cu
 - `tsCoreChangeMapTile` event command for temporary tile changes (including animated tiles), with automatic restoration after the event
 - Content Patcher tokens and integration
   - `ModConfig` token to read other installed mods' configuration values (with Content Patcher ConfigSchema default fallback)
-  - Extended Content Pack reload tools for development
+  - Extended Content Pack reload tools for development, including optional translation file reloading
   - Conditional GMCM field visibility based on installed mods
   - Visual Position Picker buttons for Content Pack GMCM settings, with `BeforeField` and `AfterField` placement
   - Position Picker touch controls on Android and return to the originating GMCM page after confirmation or cancellation
@@ -59,6 +60,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Custom Recipe Pages (`TsCore/CustomRecipePages`) for crafting/cooking recipes, including Better Crafting integration
 - Custom Object spawning and additional drops (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`), with weighted choices, limits, and seasonal weeds
   - Daily or one-time spawning of breakable Objects, forage, mine-style barrels/crates, storage chests and treasure chests, with configurable contents and decorative layer handling
+  - BigCraftable equipment and 2×2 resource clump spawning, with optional removal/explosion protection for equipment and chests
 - `TsCoreTimeChanged` trigger for actions on in-game time changes
 - Selective conversion of missing-location warnings to TRACE for intentionally retired Locations (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free crafting and cooking recipes with optional ingredient-section text or hiding
@@ -123,6 +125,8 @@ T's Core provides custom Data Assets which allow Content Patcher packs to regist
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.5: [Custom Objects](docs/ModderGuide_CustomObjects.md) adds BigCraftable equipment, large resource clumps and `PreventRemoval` protection; [Map Properties](docs/ModderGuide_MapProperties.md) adds fruit tree debris and ground texture settings; [Content Patcher Integration](docs/ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload) adds translation reloading. Also fixed PreciseFurniture fish tank compatibility, normal warp fades, and the chat box position after loading a save at a zoom below 100%.
 
 New in v2.1.4: Expanded [Custom Objects](docs/ModderGuide_CustomObjects.md) with forage, mine-style breakable barrels/crates, storage and treasure chests, one-time spawning, decorative layer exclusions, and optional end-of-day forage cleanup.
 

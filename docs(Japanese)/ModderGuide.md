@@ -85,7 +85,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Custom Recipe Pages                       `TsCore/CustomRecipePages` によるクラフト・料理の専用レシピページとBetter Crafting対応。
 
-  Custom Objects                             `TsCore/CustomObjectSpawns` による破壊可能Object・採取物・樽・木箱・収納箱・宝箱の毎日または一度限りの生成と、`TsCore/CustomObjectDrops` による対応Objectの追加ドロップ。
+  Custom Objects                             `TsCore/CustomObjectSpawns` による破壊可能Object・採取物・樽・木箱・収納箱・宝箱・BigCraftable設備・大型障害物の毎日または一度限りの生成と、`TsCore/CustomObjectDrops` による対応Objectの追加ドロップ。
 
   Ignore Missing Location Warnings           明示的に指定した廃止済みLocationの警告をTRACEへ変更します。
 
@@ -227,6 +227,8 @@ Patcher関連データを更新します。
 T's CoreのカスタムData Asset、ConfigSchema、Config
 Token、GMCM設定、DynamicTokensの変更にも対応しています。
 
+v2.1.5から `tscore_i18n_cp_reload <ContentPackId>` を使用すると、翻訳ファイルも再読み込みできます。
+
 詳細については、**[Content Patcher Integration
 Guide](ModderGuide_ContentPatcherIntegration.md)** を参照してください。
 
@@ -351,3 +353,12 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - `ForageItemId`、`RemoveForageAtDayEnd`、`IgnoreFrontLayers` に対応しました。
 - `ContainerDrops` で樽・木箱の中身、`ChestContents` で収納箱・宝箱の内容物を指定でき、宝箱は `CanBreakAfterOpen` で開封後の破壊可否を設定できます。
 - `SpawnOnce` により定義単位で一度限りの生成ができます。
+
+## v2.1.5 の追加・変更点
+
+- [Custom Objects](ModderGuide_CustomObjects.md)：BigCraftable設備と大型障害物（`Boulder`、`Stump`、`HollowLog`、`Meteorite`）の生成に対応。設備・箱の回収・爆破保護 `PreventRemoval` と既存設備への設定同期を追加。
+- [Map Properties](ModderGuide_MapProperties.md)：`TsCoreFruitTreeIgnoreDebris`（果樹の成長判定で石・雑草・木片を無視）、`TsCoreFruitTreeGroundTexture`（根元の地面テクスチャ指定）を追加。
+- [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload)：翻訳ファイルも再読み込みする `tscore_i18n_cp_reload` コマンドを追加。
+- [Custom Furniture](ModderGuide_CustomFurniture.md)：PreciseFurnitureによるピクセル単位の移動時に水槽の `FishArea` が追従するよう互換性を修正。
+- [Warp Services](ModderGuide_WarpServices.md)：暗転時間0の通常ワープでバニラのフェードを使用するよう修正。
+- [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes)：ズーム倍率100%未満でロードした際のチャット欄の位置ずれを修正。

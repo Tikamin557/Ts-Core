@@ -47,6 +47,7 @@ T's Coreでは、Gameを再起動せずにContent Packの `content.json` と、�
 
 -   [Reloading a Content Patcher Content Pack](#reloading-a-content-patcher-content-pack)
 -   [What Is Reloaded](#what-is-reloaded)
+-   [翻訳ファイルを含めた再読み込み](#i18n-cp-reload)
 -   [ConfigSchema](#configschema)
 -   [Config Tokens](#config-tokens)
 -   [Generic Mod Config Menu](#generic-mod-config-menu)
@@ -119,6 +120,18 @@ Content Packが見つからない場合、T's Coreは警告をログへ出力し
 > **注意:** このコマンドはContent Patcher Content Pack向けです。任意のSMAPI Modを再読み込みするものではありません。
 
 ------------------------------------------------------------------------
+
+<a id="i18n-cp-reload"></a>
+
+### 翻訳ファイルを含めた再読み込み（v2.1.5）
+
+```text
+tscore_i18n_cp_reload YourName.MyContentPack
+```
+
+指定Content Packの `i18n` フォルダ内の全言語の翻訳をSMAPI標準の読み込み処理で読み直してから、通常の `tscore_cp_reload` と同じ再読み込みを行います。翻訳のみ、または翻訳とパッチを同時に変更した場合に使用します。通常の `tscore_cp_reload` では翻訳自体は再読み込みされません。
+
+翻訳の読み込みエラーやSMAPIの内部APIが利用できない場合は警告を出力し、パックの再読み込みを中止します。この開発用コマンドはSMAPIの非公開実装に依存するため、将来のSMAPIでの互換性は保証されません。最終テストではゲームの再起動を推奨します。
 
 <a id="what-is-reloaded"></a>
 

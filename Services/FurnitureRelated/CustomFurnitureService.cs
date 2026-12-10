@@ -182,8 +182,13 @@ namespace Ts_Core.Services.FurnitureRelated
                 // バニラ水槽の魚・装飾品の描画位置だけを変更します。TV描画パッチとは独立です。
                 var tankBounds = AccessTools.Method(typeof(FishTankFurniture), nameof(FishTankFurniture.GetTankBounds));
                 if (tankBounds != null)
+                    // PreciseFurnitureはGetTankBoundsの戻り値を再計算するため、その後にFishAreaを適用します。
+                    // FishAreaの座標は移動後のboundingBoxを基準にするので、ピクセル単位の移動にも追従します。
                     harmony.Patch(tankBounds,
-                        postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterGetTankBounds)));
+                        postfix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(AfterGetTankBounds))
+                        {
+                            after = new[] { "Espy.PreciseFurniture" }
+                        });
                 else
                     monitor.Log("CustomFurniture: FishTankFurniture.GetTankBounds was not found; FishArea is unavailable.", LogLevel.Warn);
                 // 水槽の魚・装飾品の描画はバニラに任せ、ガラスと家具画像だけを独自の上下2レイヤーにします。

@@ -1,13 +1,13 @@
-# Custom Objects — Spawns and Drops (v2.1.4)
+# Custom Objects — Spawns and Drops (v2.1.5)
 
 ← [Modder Guide](ModderGuide.md) | [README](../README.md)
 
-T's Core introduced two Content Patcher Data Assets in v2.1.2 and expanded spawning in v2.1.4:
+T's Core introduced two Content Patcher Data Assets in v2.1.2 and expanded spawning in v2.1.4 and v2.1.5:
 
-- `TsCore/CustomObjectSpawns`: daily or one-time spawning of breakable Objects, forage, barrels, crates, storage chests, and treasure chests in configurable areas.
+- `TsCore/CustomObjectSpawns`: daily or one-time spawning of breakable Objects, forage, barrels, crates, storage chests, treasure chests, BigCraftable equipment, and large resource clumps in configurable areas.
 - `TsCore/CustomObjectDrops`: additional item drops when supported Objects are destroyed.
 
-The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. The original breakable Object spawning and additional drops require v2.1.2 or later. For the new v2.1.4 features described below, set `MinimumVersion: "2.1.4"` on the T's Core dependency in your Content Pack's manifest.
+The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. The original breakable Object spawning and additional drops require v2.1.2 or later. For the new v2.1.4 features described below, set `MinimumVersion: "2.1.4"` on the T's Core dependency in your Content Pack's manifest. Use `MinimumVersion: "2.1.5"` when using the v2.1.5 features.
 
 ## Contents
 
@@ -15,6 +15,8 @@ The systems are independent. Additional drops can also be configured for support
     - [Forage spawning](#forage-spawning)
     - [Breakable barrels and crates](#breakable-containers)
     - [Storage chests and treasure chests](#chests)
+    - [BigCraftable equipment and removal protection](#equipment-spawning)
+    - [Large resource clumps](#resource-clumps)
     - [One-time spawning](#one-time-spawning)
 - [CustomObjectDrops](#customobjectdrops)
 - [Supported Object names](#supported-object-names)
@@ -133,9 +135,10 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 |---|---|---|---|
 | `SpawnAmounts` | `Amount` | `0` | Non-negative number of new Objects to attempt to spawn; `0` means no spawning for the area that day. |
 | `SpawnAmounts` | `Weight` | `1` | Relative selection weight. |
-| `Items` | `Item` | Exclusive with `ForageItemId` | Supported individual/group name from the [Object name list](#supported-object-names), or spawn-only barrel/crate/chest name below; not a QualifiedItemId. |
+| `Items` | `Item` | Exclusive with `ForageItemId` | Supported individual/group name from the [Object name list](#supported-object-names), or spawn-only barrel/crate/chest name below; v2.1.5 also accepts qualified BigCraftable IDs (`(BC)ID`) and large resource clump names. |
 | `Items` | `ForageItemId` | Exclusive with `Item` | Qualified Object ID to spawn as forage (v2.1.4). |
 | `Items` | `ChestContents` | Empty for storage chests | Initial chest contents; exactly one entry for TreasureChest (v2.1.4). |
+| `Items` | `PreventRemoval` | `false` | Protect generated BigCraftables and chests from tool removal and explosions (v2.1.5). |
 | `Items` | `CanBreakAfterOpen` | `false` | Allow a TreasureChest to be destroyed after its reward is claimed (v2.1.4). |
 | `Items` | `Weight` | `1` | Relative selection weight for the name (not for each ID in the group). |
 | `Items` | `MaxCount` | Unlimited | Maximum combined existing count of all IDs belonging to this name within the area. |
@@ -148,7 +151,7 @@ Weights must be finite and non-negative; `0` excludes a choice from selection. T
 
 A tile must have a tile on `Back`. Additional `Back` layers with a numeric suffix (such as `Back2` or `Back-1`) are allowed, but other layers normally block spawning. `IgnoreFrontLayers` accepts exact, case-sensitive layer names. Named layers starting with `Front` or `AlwaysFront` are ignored for all spawn candidates; named numbered `Buildings` layers (e.g. `Buildings2`, `Buildings7`) are ignored only for forage candidates. The base `Buildings` layer cannot be ignored.
 
-The Back Type filter still applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. Trees, stumps/logs and boulders represented by TerrainFeatures or ResourceClumps are not supported.
+The Back Type filter still applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. Regular trees and other TerrainFeatures are not supported for spawning. The large resource clumps listed below are supported starting in v2.1.5.
 
 <a id="forage-spawning"></a>
 
@@ -363,6 +366,110 @@ By default a treasure chest cannot be destroyed. Set `CanBreakAfterOpen: true` t
 
 This example attempts to place a big stone chest containing four Casks and ten Wood and a separate treasure chest containing one Diamond, each at a fixed tile. The definition uses `SpawnOnce`, so choose separate definition IDs if each chest must be retried independently when its tile is blocked.
 
+<a id="equipment-spawning"></a>
+
+### BigCraftable equipment and removal protection (v2.1.5)
+
+Use a valid qualified BigCraftable ID in `Items[].Item` (for example, `(BC)13` for a Furnace). The item is spawned as placed equipment. To initialize storage or reward chest contents, use the dedicated chest names and `ChestContents` described above.
+
+Set `PreventRemoval: true` to protect generated equipment, storage chests and treasure chests from tool removal and explosions. Normal machine use and chest access remain available. The default is `false`, preserving the previous behavior. For treasure chests, protection takes precedence over `CanBreakAfterOpen: true`. This option does not protect ordinary breakable Objects, forage, barrels/crates, fruit trees or resource clumps.
+
+The current protection setting is synchronized for matching existing equipment after save load, after asset invalidation and before daily spawning. Switching it back to `false` restores the original removal flags without replacing the equipment, changing its contents or processing state, moving it or resetting spawn history. Keep the definition key, area order, item ID and bounds stable. If a definition is absent or the match is ambiguous, its saved protection state is retained.
+
+Previously placed fixed equipment (including equipment from FTM) can also be adopted when a definition uses `SpawnOnce: true`, exactly one area and one Item, identical start/end coordinates, and uniquely matches the existing item's ID and position. Equipment with no recorded spawn history is adopted only when protection is requested or the equipment was already marked as protected. Adopted equipment is recorded as already spawned. Use fixed coordinates deliberately to avoid adopting unintended equipment.
+
+The following EditData patch spawns a fixed, protected Furnace.
+
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_FixedFurnace": {
+            "Location": "Custom_ExampleCave",
+            "SpawnOnce": true,
+            "Areas": [
+                {
+                    "StartX": 10,
+                    "StartY": 5,
+                    "EndX": 10,
+                    "EndY": 5,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "(BC)13",
+                            "PreventRemoval": true
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
+<a id="resource-clumps"></a>
+
+### Large resource clumps (v2.1.5)
+
+Use one of these case-insensitive names in `Items[].Item`:
+
+| Name | Type |
+|---|---|
+| `Boulder` | Large boulder |
+| `Stump` | Large stump |
+| `HollowLog` | Large log |
+| `Meteorite` | Meteorite |
+
+Each is a 2×2 ResourceClump anchored at its top-left tile. All four tiles must fit inside the area and pass the normal spawn checks, including allowed Back types, layers and occupancy. Existing matching resource clumps count towards the limits; area counts use their top-left tile. Destruction and drops follow vanilla behavior; neither `PreventRemoval` nor `CustomObjectDrops` applies.
+
+This example attempts to spawn zero or one boulder each morning with equal weights, up to two existing boulders in the specified Stone-tile area.
+
+
+```json
+{
+    "Action": "EditData",
+    "Target": "TsCore/CustomObjectSpawns",
+    "Entries": {
+        "Example.Mod_Boulders": {
+            "Location": "Custom_ExampleCave",
+            "Areas": [
+                {
+                    "StartX": 40,
+                    "StartY": 6,
+                    "EndX": 66,
+                    "EndY": 19,
+                    "AllowedTileTypes": [
+                        "Stone"
+                    ],
+                    "MaxCount": 2,
+                    "SpawnAmounts": [
+                        {
+                            "Amount": 0,
+                            "Weight": 1
+                        },
+                        {
+                            "Amount": 1,
+                            "Weight": 1
+                        }
+                    ],
+                    "Items": [
+                        {
+                            "Item": "Boulder"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}
+```
+
 <a id="one-time-spawning"></a>
 
 ### One-time spawning (v2.1.4)
@@ -375,7 +482,7 @@ Separate definition keys have independent histories. Keep keys stable to avoid u
 
 ## CustomObjectDrops
 
-Use this asset to add extra item drops to supported breakable Objects. It does not replace or disable the vanilla drop logic, and it is not limited to Objects registered in `CustomObjectSpawns`. The v2.1.4 barrel/crate contents use `ContainerDrops`, and storage/treasure chest contents use `ChestContents` instead; these spawn-only names are not supported targets of `CustomObjectDrops`.
+Use this asset to add extra item drops to supported breakable Objects. It does not replace or disable the vanilla drop logic, and it is not limited to Objects registered in `CustomObjectSpawns`. The v2.1.4 barrel/crate contents use `ContainerDrops`, and storage/treasure chest contents use `ChestContents` instead; these spawn-only names, BigCraftables and resource clumps are not supported targets of `CustomObjectDrops`.
 
 ### Content Patcher registration example
 
@@ -443,7 +550,7 @@ Supported destruction paths are the vanilla stone/node destruction handler, succ
 
 ## Supported Object names
 
-For ordinary breakable Objects, use the following **T's Core names** for `Items[].Item` and `Object`. See the preceding sections for the spawn-only barrel, crate and chest names. They are case-insensitive; they are not translated display names or arbitrary item IDs. The IDs in the tables are reference information. Every resolved ID is checked against current game data to ensure it represents a supported breakable stone, weed, or twig Object. Unsupported or unavailable IDs are skipped. Calico Egg nodes are excluded.
+For ordinary breakable Objects, use the following **T's Core names** for `Items[].Item` and `Object`. See the preceding sections for spawn-only barrel, crate and chest names, BigCraftable IDs, and resource clump names. They are case-insensitive; they are not translated display names or arbitrary item IDs. The IDs in the tables are reference information. Every resolved ID is checked against current game data to ensure it represents a supported breakable stone, weed, or twig Object. Unsupported or unavailable IDs are skipped. Calico Egg nodes are excluded.
 
 ### Individual names
 

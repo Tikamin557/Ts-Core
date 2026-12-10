@@ -51,6 +51,8 @@ Propertyについて説明します。
 -   [TsCoreGreenhouse](#tscoregreenhouse)
 -   [TsCoreNoFruitTree](#tscorenofruittree)
 -   [TsCoreFruitTreeGround](#tscorefruittreeground)
+-   [TsCoreFruitTreeGroundTexture](#tscorefruittreegroundtexture)
+-   [TsCoreFruitTreeIgnoreDebris](#tscorefruittreeignoredebris)
 -   [TsCoreDecoratableGreenhouse](#tscoredecoratablegreenhouse)
 -   [TsCoreAlwaysFront レイヤー](#tscorealwaysfront-レイヤー)
 -   [TsCoreAmbientLight](#tscoreambientlight)
@@ -989,6 +991,49 @@ v2.0.4 以降、果樹の根元の地面描画を、植樹位置の `Back` レ�
 | 空文字 `""` | すべての位置で非表示 |
 
 Type名は大文字・小文字を区別します。これは**果樹の根元の地面の表示**に関する設定であり、植樹可能な場所を変更するものではありません。
+
+## TsCoreFruitTreeGroundTexture
+
+v2.1.5から、果樹の根元の地面画像をマップごとに変更できます。
+
+```text
+TsCoreFruitTreeGroundTexture = Mods/Example.Mod/FruitTreeGround 16 0
+```
+
+書式は `AssetName X Y` です。X/Yは画像内の左上ピクセル座標（0以上）で、16×16ピクセルの範囲を使用します。AssetNameのみの指定では `0 0` を使用します。画像はContent Patcherの `Load` で登録したゲームアセットなどを指定してください。画像範囲外、無効な指定、ロード失敗時はバニラの画像へフォールバックします。
+
+`TsCoreFruitTreeGround` の描画条件は引き続き適用されます。このプロパティだけでは根元の描画を強制せず、植樹条件・果樹本体・果実・影や共有テクスチャを変更しません。
+
+Content Patcherの例：
+
+```json
+[
+    {
+        "Action": "Load",
+        "Target": "Mods/Example.Mod/FruitTreeGround",
+        "FromFile": "assets/FruitTreeGround.png"
+    },
+    {
+        "Action": "EditMap",
+        "Target": "Maps/Custom_ExampleCave",
+        "MapProperties": {
+            "TsCoreFruitTreeGround": "Stone",
+            "TsCoreFruitTreeGroundTexture": "Mods/Example.Mod/FruitTreeGround 16 0",
+            "TsCoreFruitTreeIgnoreDebris": "T"
+        }
+    }
+]
+```
+
+## TsCoreFruitTreeIgnoreDebris
+
+v2.1.5から、果樹の成長判定時に周囲の雑草・破壊可能な石（鉱石等を含む）・小枝（木片）を無視できます。
+
+```text
+TsCoreFruitTreeIgnoreDebris = T
+```
+
+`T`（大文字・小文字を区別しない）で有効です。未設定時またはそれ以外の値ではバニラの判定を使用します。これらのObjectを削除する機能ではなく、他の障害物、果樹の植樹条件、通常の木の成長判定は変更しません。`TsCoreGreenhouse` の設定を必須としません。
 
 ## TsCoreDecoratableGreenhouse
 

@@ -93,6 +93,29 @@ namespace Ts_Core.Debug
                         monitor);
                 });
 
+            // Content PatcherのContent Packの翻訳とパッチを再読み込み
+            helper.ConsoleCommands.Add(
+                "tscore_i18n_cp_reload",
+                "Reload translations and a Content Patcher content pack. Usage: tscore_i18n_cp_reload <ContentPackId>",
+                (command, args) =>
+                {
+                    if (args.Length == 0
+                        || string.IsNullOrWhiteSpace(args[0]))
+                    {
+                        monitor.Log(
+                            "Content Pack ID is required. Usage: tscore_i18n_cp_reload <ContentPackId>",
+                            LogLevel.Warn);
+
+                        return;
+                    }
+
+                    ContentPatcherReloadService.ReloadContentPack(
+                        args[0],
+                        helper,
+                        monitor,
+                        reloadTranslations: true);
+                });
+
             // 登録されているWarp Providerを表示
             helper.ConsoleCommands.Add(
                 "tscore_debug_warp",

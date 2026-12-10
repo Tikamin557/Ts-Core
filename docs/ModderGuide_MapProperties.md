@@ -44,6 +44,8 @@ This guide explains the custom map properties currently supported by T's Core.
 - [TsCoreGreenhouse](#tscoregreenhouse)
 - [TsCoreNoFruitTree](#tscorenofruittree)
 - [TsCoreFruitTreeGround](#tscorefruittreeground)
+- [TsCoreFruitTreeGroundTexture](#tscorefruittreegroundtexture)
+- [TsCoreFruitTreeIgnoreDebris](#tscorefruittreeignoredebris)
 - [TsCoreDecoratableGreenhouse](#tscoredecoratablegreenhouse)
 - [TsCoreAlwaysFront layers](#tscorealwaysfront-layers)
 - [TsCoreAmbientLight](#tscoreambientlight)
@@ -940,6 +942,49 @@ Starting in v2.0.4, this map property controls the ground graphic beneath fruit 
 | Empty string `""` | Never draw the ground graphic |
 
 Type matching is case-sensitive. This changes **the ground graphic only**, not where fruit trees may be planted.
+
+## TsCoreFruitTreeGroundTexture
+
+Starting in v2.1.5, this map property replaces the ground graphic beneath fruit trees for the current map.
+
+```text
+TsCoreFruitTreeGroundTexture = Mods/Example.Mod/FruitTreeGround 16 0
+```
+
+The syntax is `AssetName X Y`. X and Y are nonnegative source pixel coordinates of the top-left corner of a fixed 16×16 rectangle. If only an asset name is supplied, the coordinates default to `0 0`. Use a game texture asset, for example one registered through Content Patcher's `Load` action. Invalid values, missing assets and out-of-bounds rectangles fall back to the vanilla texture.
+
+The existing `TsCoreFruitTreeGround` drawing condition still applies. This property does not force the ground to be drawn, change planting rules, or alter the tree, fruit, shadow or shared textures.
+
+Content Patcher example:
+
+```json
+[
+    {
+        "Action": "Load",
+        "Target": "Mods/Example.Mod/FruitTreeGround",
+        "FromFile": "assets/FruitTreeGround.png"
+    },
+    {
+        "Action": "EditMap",
+        "Target": "Maps/Custom_ExampleCave",
+        "MapProperties": {
+            "TsCoreFruitTreeGround": "Stone",
+            "TsCoreFruitTreeGroundTexture": "Mods/Example.Mod/FruitTreeGround 16 0",
+            "TsCoreFruitTreeIgnoreDebris": "T"
+        }
+    }
+]
+```
+
+## TsCoreFruitTreeIgnoreDebris
+
+Starting in v2.1.5, this map property allows fruit trees to ignore nearby weeds, breakable stones (including ore nodes), and twigs during their growth-blocking check.
+
+```text
+TsCoreFruitTreeIgnoreDebris = T
+```
+
+Set the value to `T` (case-insensitive) to enable it. If absent or set to another value, vanilla checks apply. The objects are not removed; other obstructions, fruit tree planting checks and ordinary tree growth behavior are unchanged. This property does not require `TsCoreGreenhouse`.
 
 ## TsCoreDecoratableGreenhouse
 

@@ -379,6 +379,14 @@ Fixed an issue where PublicAccessTV's additional channels could be missing from 
 
 ---
 
+## Chat box position fix (v2.1.5)
+
+Fixed the vanilla chat box appearing too high on screen when loading a save with the game zoom below 100%. The fix checks the position once per screen during HUD rendering after loading and uses the game's standard position recalculation only when needed. It avoids custom chat box implementations and requires no configuration.
+
+## Normal warp and fish tank fixes (v2.1.5)
+
+See [Warp Services](ModderGuide_WarpServices.md) for the normal warp fade fix and [Custom Furniture](ModderGuide_CustomFurniture.md) for PreciseFurniture compatibility.
+
 ## Notes
 
 T's Core Tile Actions can be used with BigCraftable Extension:

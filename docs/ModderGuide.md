@@ -73,7 +73,7 @@ T's Core currently provides the following systems.
 | Decoratable Cellar | Wallpaper and flooring customization for Cellar locations using map and tile properties. |
 | Custom Flooring | Configurable flooring variants, textures, previews, sounds, and randomization through `TsCore/CustomFlooring`. |
 | Custom Recipe Pages | Dedicated crafting/cooking recipe pages through `TsCore/CustomRecipePages`, with Better Crafting support. |
-| Custom Objects | Daily or one-time spawning of breakable Objects, forage, barrels/crates, storage and treasure chests through `TsCore/CustomObjectSpawns`, and extra drops for supported breakable Objects through `TsCore/CustomObjectDrops`. |
+| Custom Objects | Daily or one-time spawning of breakable Objects, forage, barrels/crates, storage and treasure chests, BigCraftable equipment and large resource clumps through `TsCore/CustomObjectSpawns`, and extra drops for supported breakable Objects through `TsCore/CustomObjectDrops`. |
 | Ignore Missing Location Warnings | Changes explicitly registered retired Location warnings to TRACE. |
 | Custom Triggers | `TsCoreTimeChanged` for time-change Trigger Actions. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
@@ -173,6 +173,8 @@ tscore_cp_reload <ContentPackId>
 This development command reloads the specified Content Patcher Content Pack and refreshes supported Content Patcher data without restarting the game.
 
 This includes support for changes to T's Core custom Data Assets, ConfigSchema, Config Tokens, GMCM settings, and DynamicTokens.
+
+Starting in v2.1.5, `tscore_i18n_cp_reload <ContentPackId>` also reloads translation files.
 
 For details, see the **[Content Patcher Integration Guide](ModderGuide_ContentPatcherIntegration.md)**.
 
@@ -288,3 +290,12 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - Added `ForageItemId`, `RemoveForageAtDayEnd`, and `IgnoreFrontLayers`.
 - Added `ContainerDrops` for barrel/crate contents, `ChestContents` for chest contents, and `CanBreakAfterOpen` for optional treasure chest destruction after claiming the reward.
 - Added `SpawnOnce` for one-time spawning per definition.
+
+## What changed in v2.1.5
+
+- [Custom Objects](ModderGuide_CustomObjects.md): added BigCraftable equipment and large resource clump spawning (`Boulder`, `Stump`, `HollowLog`, `Meteorite`), plus `PreventRemoval` protection and synchronization for existing equipment and chests.
+- [Map Properties](ModderGuide_MapProperties.md): added `TsCoreFruitTreeIgnoreDebris` to ignore weeds, stones and twigs during fruit tree growth checks, and `TsCoreFruitTreeGroundTexture` to customize the ground texture.
+- [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload): added the `tscore_i18n_cp_reload` command to reload translation files as well as the Content Pack.
+- [Custom Furniture](ModderGuide_CustomFurniture.md): fixed fish tank `FishArea` compatibility with PreciseFurniture's pixel-level movement.
+- [Warp Services](ModderGuide_WarpServices.md): normal warps with zero blackout duration now use the vanilla fade.
+- [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes): fixed the chat box position when loading a save below 100% game zoom.

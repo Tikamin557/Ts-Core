@@ -48,6 +48,7 @@ T's Core also extends Content Patcher's `ConfigSchema` with optional properties 
 
 - [Reloading a Content Patcher Content Pack](#reloading-a-content-patcher-content-pack)
 - [What Is Reloaded](#what-is-reloaded)
+- [Reloading translations](#i18n-cp-reload)
 - [ConfigSchema](#configschema)
 - [Config Tokens](#config-tokens)
 - [Generic Mod Config Menu](#generic-mod-config-menu)
@@ -118,6 +119,18 @@ If the Content Pack cannot be found, T's Core logs a warning and does not perfor
 > **Note:** This command is intended for Content Patcher Content Packs. It does not reload arbitrary SMAPI mods.
 
 ---
+
+<a id="i18n-cp-reload"></a>
+
+### Reloading translations as well (v2.1.5)
+
+```text
+tscore_i18n_cp_reload YourName.MyContentPack
+```
+
+This command re-reads all languages in the specified Content Pack's `i18n` folder using SMAPI's translation loader, then performs the same extended reload as `tscore_cp_reload`. Use it after editing translations alone or alongside patches. The regular `tscore_cp_reload` command does not reload the translation files themselves.
+
+If translations cannot be read or SMAPI's internal API is unavailable, the command logs a warning and aborts the pack reload. This development command depends on private SMAPI implementation details, so compatibility with future SMAPI versions is not guaranteed. Restart the game for final testing.
 
 ## What Is Reloaded
 

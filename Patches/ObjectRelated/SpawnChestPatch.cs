@@ -30,6 +30,15 @@ namespace Ts_Core.Patches.ObjectRelated
                 new[] { typeof(Item), typeof(bool), typeof(Farmer), typeof(bool) }, nameof(DropInPrefix));
             ready &= Patch(harmony, typeof(SObject), nameof(SObject.onExplosion),
                 new[] { typeof(Farmer) }, nameof(ExplosionPrefix));
+            Patch(harmony, typeof(SObject), nameof(SObject.performToolAction), new[] { typeof(Tool) }, nameof(EquipmentToolPrefix));
+            // 収納箱以外にもゲーム本体の設備型が個別のツール・爆発処理を持つ場合があります。
+            foreach (var type in typeof(SObject).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(SObject))))
+            {
+                if (type != typeof(Chest) && AccessTools.DeclaredMethod(type, nameof(SObject.performToolAction), new[] { typeof(Tool) }) != null)
+                    Patch(harmony, type, nameof(SObject.performToolAction), new[] { typeof(Tool) }, nameof(EquipmentToolPrefix));
+                if (AccessTools.DeclaredMethod(type, nameof(SObject.onExplosion), new[] { typeof(Farmer) }) != null)
+                    Patch(harmony, type, nameof(SObject.onExplosion), new[] { typeof(Farmer) }, nameof(EquipmentToolPrefix));
+            }
             SpawnChestService.TreasureReady = ready;
         }
 
@@ -119,8 +128,16 @@ namespace Ts_Core.Patches.ObjectRelated
         }
 
         /// <summary>設定で許可された空の報酬箱だけ、ツールで破壊します。箱そのものはドロップしません。</summary>
+        private static bool EquipmentToolPrefix(SObject __instance) =>
+            !__instance.modData.ContainsKey(CustomObjectSpawnService.ProtectedKey);
+
         private static bool ToolPrefix(Chest __instance, Tool? t, ref bool __result)
         {
+            if (__instance.modData.ContainsKey(CustomObjectSpawnService.ProtectedKey))
+            {
+                __result = false;
+                return false;
+            }
             if (!SpawnChestService.IsTreasure(__instance))
                 return true;
 
@@ -133,6 +150,11 @@ namespace Ts_Core.Patches.ObjectRelated
         /// <summary>爆発も同じ破壊条件に従い、未開封・保護指定の報酬箱を残します。</summary>
         private static bool ExplosionPrefix(SObject __instance, Farmer? who, ref bool __result)
         {
+            if (__instance.modData.ContainsKey(CustomObjectSpawnService.ProtectedKey))
+            {
+                __result = false;
+                return false;
+            }
             if (__instance is not Chest chest || !SpawnChestService.IsTreasure(chest))
                 return true;
 

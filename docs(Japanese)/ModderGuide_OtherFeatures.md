@@ -392,6 +392,14 @@ PublicAccessTVによる追加番組がTVの番組選択メニューに表示さ�
 
 <a id="notes"></a>
 
+## チャット欄の位置修正（v2.1.5）
+
+ゲームのズーム倍率が100%未満の状態でセーブを読み込んだ際、バニラのチャット欄が画面上方へずれる問題を修正しました。ロード後のUI描画時に画面ごとに一度だけ正しい位置を確認し、必要な場合のみゲーム標準の位置再計算を行います。独自のチャット欄を使用するModには介入しません。設定は不要です。
+
+## 通常ワープ・水槽の互換性修正（v2.1.5）
+
+通常ワープのフェード修正については[Warp Services](ModderGuide_WarpServices.md)、PreciseFurnitureとの水槽互換性については[Custom Furniture](ModderGuide_CustomFurniture.md)を参照してください。
+
 ## 注意事項
 
 T's CoreのTile ActionはBigCraftable Extensionで使用できます:
