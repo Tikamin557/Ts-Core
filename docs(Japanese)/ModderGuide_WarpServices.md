@@ -126,6 +126,9 @@ T's Coreでは、3種類のカスタムWarp Actionを提供しています。
 
 -   Tile Actions
 -   Touch Actions
+-   イベント終了コマンド（v2.1.6以降）：`end TsCoreWarp ...`、`end TsCoreMagicWarp ...`、`end TsCoreMagicWarp_Simple ...`。引数は通常のWarp Actionと同じです。
+
+イベント終了時の暗転・BGM・スキップ処理の詳細は [Event Commands](ModderGuide_EventCommands.md) を参照してください。
 
 > **注意:** カスタムWarp ActionをTile
 > Actionとして使用すると、通常Stardew Valleyは旧仕様由来の **"unknown

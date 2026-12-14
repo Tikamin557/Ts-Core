@@ -74,6 +74,8 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Warp Services                              Warp Actionと再利用可能なWarp Providerを提供します。
 
+  Event Commands                             一時的なタイル変更、イベント終了時のWarp、イベント中のズーム倍率変更、複数アクターの一括移動。
+
   Map Properties                             Locationに追加の動作を設定するためのカスタムMap Propertyを追加します。
 
   Building Services                          Buildingにカスタム設定や表示機能を追加します。
@@ -96,6 +98,8 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
   Dialogue System                            条件、選択肢、Action、Dialogueの連結などの任意機能に対応した、データ駆動型のカスタムDialogueを追加します。
 
   Custom Furniture                           TV・水槽、外観・テクスチャ切り替え、プレビュー、メニューラベルなど。
+
+  Custom Fish Areas                          `TsCore/CustomFishAreas` により、通常・一時イベントマップに家具を置かずに魚や装飾品を描画します。
 
   Migration System                           既存セーブのID移行（水槽の内容物引き継ぎにも対応）。
 
@@ -146,6 +150,7 @@ Query、Map Property、各種連携機能、カスタムData Assetを使用で�
 -   Custom Flooring定義
 -   Custom Recipe Pages定義
 -   Custom Object生成・追加ドロップ定義（`TsCore/CustomObjectSpawns`、`TsCore/CustomObjectDrops`）
+-   Custom Fish Area定義（`TsCore/CustomFishAreas`）
 -   廃止済みLocationの警告設定（`TsCore/IgnoreMissingLocationWarnings`）
 -   素材不要レシピのマーカー
 -   Dialogue
@@ -255,7 +260,7 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 
 -   [Relationship Services](ModderGuide_RelationshipServices.md)
 -   [Location Services](ModderGuide_LocationServices.md)
--   [Event Commands（tsCoreChangeMapTile）](ModderGuide_EventCommands.md)
+-   [Event Commands](ModderGuide_EventCommands.md)
 -   [Warp Services](ModderGuide_WarpServices.md)
 -   [Map Properties](ModderGuide_MapProperties.md)
 -   [Building Services](ModderGuide_BuildingServices.md)
@@ -268,6 +273,7 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 -   [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 -   [Dialogue System](ModderGuide_DialogueSystem.md)
 -   [Custom Furniture](ModderGuide_CustomFurniture.md)
+-   [Custom Fish Areas](ModderGuide_CustomFishAreas.md)
 -   [Migration System](ModderGuide_MigrationSystem.md)
 -   [Notification System](ModderGuide_NotificationSystem.md)
 -   [Content Patcher
@@ -362,3 +368,10 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [Custom Furniture](ModderGuide_CustomFurniture.md)：PreciseFurnitureによるピクセル単位の移動時に水槽の `FishArea` が追従するよう互換性を修正。
 - [Warp Services](ModderGuide_WarpServices.md)：暗転時間0の通常ワープでバニラのフェードを使用するよう修正。
 - [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes)：ズーム倍率100%未満でロードした際のチャット欄の位置ずれを修正。
+
+## v2.1.6 の追加・変更点
+
+- [Event Commands](ModderGuide_EventCommands.md)：`end TsCoreWarp`、`end TsCoreMagicWarp`、`end TsCoreMagicWarp_Simple` に対応。通常終了・スキップ時のWarp、暗転・移動先BGMへの引き継ぎを追加。
+- `TsCoreEventZoom`（イベント中の一時的なズーム倍率変更）、`TsCoreMoveActors`（複数イベントアクターの相対移動）を追加。
+- [Custom Fish Areas](ModderGuide_CustomFishAreas.md)（`TsCore/CustomFishAreas`）を追加。通常・一時イベントマップ、タイル単位の描画・侵入禁止領域、個別アイテムの生成条件、底生生物・装飾品の分散、魚の影の描画モードと描画範囲に対応。
+- [Custom Furniture](ModderGuide_CustomFurniture.md)：PreciseFurniture使用時の家具Action・Interaction判定の修正、Weapons on Displayとの家具Action・Table/ItemOffset互換性改善。

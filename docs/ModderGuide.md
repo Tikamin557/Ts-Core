@@ -67,6 +67,7 @@ T's Core currently provides the following systems.
 | Relationship Services | Provides relationship and partner information, including support for compatible marriage mods. |
 | Location Services | Provides player location information and related features. |
 | Warp Services | Provides Warp Actions and reusable Warp Providers. |
+| Event Commands | Temporary tile changes, event-ending warp actions, event-only zoom, and simultaneous actor movement. |
 | Map Properties | Adds custom map properties for additional location behavior. |
 | Building Services | Adds custom settings and visual features to buildings. |
 | BigCraftable Extension | BigCraftable Extensions registered through `TsCore/BigCraftableExtension` can add configurable interactions, collision sizes, placement conditions, textures, animations, effects, lights, and other optional behavior to BigCraftables. |
@@ -79,6 +80,7 @@ T's Core currently provides the following systems.
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
 | Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and other optional behavior. |
 | Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV and fish tank features, rotation and texture variants, previews, menu labels, descriptions, and tile interactions. |
+| Custom Fish Areas | `TsCore/CustomFishAreas` renders fish and aquarium decorations on normal and temporary event maps without placing furniture. |
 | Migration System | Migrates Building Type IDs and Furniture Item IDs, including fish tanks with contents. |
 | Notification System | Provides customizable on-screen notifications and Notification Themes. |
 | Content Patcher Integration | Provides additional Content Patcher development and configuration features. |
@@ -114,6 +116,7 @@ Custom definitions can be registered for:
 - Custom Flooring definitions
 - Custom Recipe Pages definitions
 - Custom Object spawn and drop definitions (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`)
+- Custom Fish Area definitions (`TsCore/CustomFishAreas`)
 - Retired Location warning definitions (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free recipe markers in crafting/cooking data
 - Dialogues
@@ -201,7 +204,7 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 
 - [Relationship Services](ModderGuide_RelationshipServices.md)
 - [Location Services](ModderGuide_LocationServices.md)
-- [Event Commands (`tsCoreChangeMapTile`)](ModderGuide_EventCommands.md)
+- [Event Commands](ModderGuide_EventCommands.md)
 - [Warp Services](ModderGuide_WarpServices.md)
 - [Map Properties](ModderGuide_MapProperties.md)
 - [Building Services](ModderGuide_BuildingServices.md)
@@ -216,6 +219,7 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 - [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 - [Dialogue System](ModderGuide_DialogueSystem.md)
 - [Custom Furniture](ModderGuide_CustomFurniture.md)
+- [Custom Fish Areas](ModderGuide_CustomFishAreas.md)
 - [Migration System](ModderGuide_MigrationSystem.md)
 - [Notification System](ModderGuide_NotificationSystem.md)
 - [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md)
@@ -299,3 +303,10 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - [Custom Furniture](ModderGuide_CustomFurniture.md): fixed fish tank `FishArea` compatibility with PreciseFurniture's pixel-level movement.
 - [Warp Services](ModderGuide_WarpServices.md): normal warps with zero blackout duration now use the vanilla fade.
 - [Other Features](ModderGuide_OtherFeatures.md#compatibility-and-game-fixes): fixed the chat box position when loading a save below 100% game zoom.
+
+## What changed in v2.1.6
+
+- [Event Commands](ModderGuide_EventCommands.md): `end TsCoreWarp`, `end TsCoreMagicWarp`, and `end TsCoreMagicWarp_Simple` support normal completion and event skipping, with blackout and destination music transitions.
+- Added `TsCoreEventZoom` for temporary event-only zoom and `TsCoreMoveActors` for simultaneous relative movement of existing event actors.
+- Added [Custom Fish Areas](ModderGuide_CustomFishAreas.md) (`TsCore/CustomFishAreas`) for normal and temporary event maps, including tile-based regions, exclusions, individual item conditions, distribution of bottom-dwelling creatures and decorations, shadow modes, and shadow areas.
+- [Custom Furniture](ModderGuide_CustomFurniture.md): fixed tile Action and Interaction detection with PreciseFurniture and improved custom furniture Action and Table/ItemOffset compatibility with Weapons on Display.

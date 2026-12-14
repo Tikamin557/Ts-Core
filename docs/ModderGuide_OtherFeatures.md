@@ -442,3 +442,7 @@ Additional Tile Actions, Game State Queries, and other smaller public features m
 ← [Back to README](../README.md)
 
 ← [Back to Modder Guide](ModderGuide.md)
+
+## Event and furniture compatibility (v2.1.6)
+
+See [Event Commands](ModderGuide_EventCommands.md) for event-ending warp cleanup and screen/music transitions, and [Custom Furniture](ModderGuide_CustomFurniture.md) for PreciseFurniture and Weapons on Display compatibility.

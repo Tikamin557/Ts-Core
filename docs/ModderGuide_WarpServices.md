@@ -114,6 +114,9 @@ They can be used with:
 
 - Tile Actions
 - Touch Actions
+- Event-ending commands (v2.1.6+): `end TsCoreWarp ...`, `end TsCoreMagicWarp ...`, and `end TsCoreMagicWarp_Simple ...`, using the same arguments.
+
+See [Event Commands](ModderGuide_EventCommands.md) for event-ending warp syntax, blackout/music handling, and skipping behavior.
 
 > **Note:** When custom warp actions are used as Tile Actions, Stardew Valley normally logs a legacy **"unknown warp property"** warning to the SMAPI console. T's Core automatically suppresses this warning for T's Core warp actions.
 

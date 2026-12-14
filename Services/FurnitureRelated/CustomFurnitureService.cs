@@ -27,6 +27,9 @@ namespace Ts_Core.Services.FurnitureRelated
         private static readonly HashSet<string> warnings = new(StringComparer.Ordinal);
         private static bool drawPatched;
         private static bool initialized;
+        private static bool virtualTankGlassPatched;
+        private static bool virtualTankBodyPatched;
+        internal static bool VirtualTankDrawingReady => virtualTankGlassPatched && virtualTankBodyPatched;
         private static string? variantNotificationText;
         private static int variantNotificationTicks;
         private const int VariantNotificationDuration = 120;
@@ -93,7 +96,11 @@ namespace Ts_Core.Services.FurnitureRelated
                     new[] { typeof(xTile.Dimensions.Location), typeof(xTile.Dimensions.Rectangle), typeof(Farmer) });
                 if (locationAction != null)
                     harmony.Patch(locationAction,
-                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeLocationCheckAction)));
+                        prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeLocationCheckAction))
+                        {
+                            // Weapons on Displayは元のcheckActionを置き換えるため、家具Actionを先に判定します。
+                            before = new[] { "com.anthonyhilyard.WeaponsOnDisplay" }
+                        });
                 else
                     monitor.Log("CustomFurniture: GameLocation.checkAction was not found; TileProperties actions are unavailable.", LogLevel.Warn);
                 var actionableTile = AccessTools.Method(typeof(GameLocation), nameof(GameLocation.isActionableTile),
@@ -129,6 +136,9 @@ namespace Ts_Core.Services.FurnitureRelated
                     new[] { typeof(SpriteBatch), typeof(int), typeof(int), typeof(float) });
                 if (furnitureDraw != null)
                     harmony.Patch(furnitureDraw, transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceHeldObjectCenter)));
+                // Weapons on Displayの独自描画にも保持アイテムの座標補正を適用します。
+                if (furnitureDraw != null && helper.ModRegistry.IsLoaded("com.anthonyhilyard.WeaponsOnDisplay"))
+                    helper.Events.GameLoop.GameLaunched += (_, _) => PatchWeaponsOnDisplayDraw(harmony, furnitureDraw);
                 // バニラの複製処理が内部でrotateを呼ぶ間は、Variantを変更しません。
                 var copyMethod = AccessTools.DeclaredMethod(typeof(Furniture), "GetOneCopyFrom", new[] { typeof(Item) });
                 if (copyMethod != null)
@@ -207,8 +217,11 @@ namespace Ts_Core.Services.FurnitureRelated
                 else
                     monitor.Log("CustomFurniture: FishTankFurniture.draw was not found; FishTankLayers is unavailable.", LogLevel.Warn);
                 if (furnitureDraw != null)
+                {
                     harmony.Patch(furnitureDraw,
                         prefix: new HarmonyMethod(typeof(CustomFurnitureService), nameof(BeforeTankFurnitureDraw)) { priority = Priority.First });
+                    virtualTankBodyPatched = true;
+                }
                 // バニラの水槽ライト生成だけを抑制し、魚・装飾品の収容数は分類ごとに変更します。
                 var addLights = AccessTools.Method(typeof(Furniture), "addLights");
                 if (addLights != null)
@@ -717,6 +730,8 @@ namespace Ts_Core.Services.FurnitureRelated
         /// <summary>カスタム水槽の内部描画中だけ、バニラの家具本体画像の重複描画を防ぎます。</summary>
         private static bool BeforeTankFurnitureDraw(Furniture __instance)
         {
+            if (__instance is VirtualFishAreaTank)
+                return false;
             return __instance is not FishTankFurniture tank ||
                    !tankDrawStates.TryGetValue(tank, out var state) || !state.Active;
         }
@@ -733,6 +748,7 @@ namespace Ts_Core.Services.FurnitureRelated
                     typeof(float), typeof(Vector2), typeof(float), typeof(SpriteEffects), typeof(float) });
             var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(DrawTankLayers));
             int index = codes.FindIndex(c => c.Calls(draw));
+            virtualTankGlassPatched = index >= 0 && replacement != null;
             if (index < 0 || replacement == null)
             {
                 monitor.Log("CustomFurniture: FishTank glass draw call was not found; FishTankLayers is unavailable.", LogLevel.Warn);
@@ -757,6 +773,8 @@ namespace Ts_Core.Services.FurnitureRelated
             Rectangle? glassSource, Color color, float rotation, Vector2 origin, float scale,
             SpriteEffects effects, float glassDepth, FishTankFurniture tank)
         {
+            if (tank is VirtualFishAreaTank)
+                return;
             if (!tankDrawStates.TryGetValue(tank, out var state) || !state.Active)
             {
                 batch.Draw(texture, position, glassSource, color, rotation, origin, scale, effects, glassDepth);
@@ -789,17 +807,45 @@ namespace Ts_Core.Services.FurnitureRelated
         // 衝突タイルのAction
         //----------------------------------------
 
+        /// <summary>移動後の衝突矩形を基準に、操作位置を家具内の相対タイル座標に変換します。</summary>
+        private static bool TryGetRelativeFurnitureTile(Furniture furniture, int tileX, int tileY,
+            out int relativeX, out int relativeY)
+        {
+            var bounds = furniture.boundingBox.Value;
+            int pixelX = tileX * 64 + 32;
+            int pixelY = tileY * 64 + 32;
+
+            // PreciseFurniture等でタイル境界から移動した家具は、カーソルがあるタイルに限り実際のピクセル位置を使います。
+            // 通常の家具やカーソル以外のタイルの操作判定では、従来どおりタイル中央を使います。
+            if (bounds.X % 64 != 0 || bounds.Y % 64 != 0)
+            {
+                var cursor = helper.Input.GetCursorPosition().AbsolutePixels;
+                if (cursor.X >= tileX * 64 && cursor.X < (tileX + 1) * 64 &&
+                    cursor.Y >= tileY * 64 && cursor.Y < (tileY + 1) * 64)
+                {
+                    pixelX = (int)cursor.X;
+                    pixelY = (int)cursor.Y;
+                }
+            }
+
+            relativeX = relativeY = 0;
+            if (!bounds.Contains(pixelX, pixelY))
+                return false;
+
+            // 矩形の原点を先に引くことで、上・左への微小移動でも相対座標がずれません。
+            relativeX = (pixelX - bounds.Left) / 64;
+            relativeY = (pixelY - bounds.Top) / 64;
+            return true;
+        }
+
         /// <summary>タイルごとの操作設定を取得します。</summary>
         private static bool TryGetInteraction(Furniture furniture, int tileX, int tileY, out string interaction)
         {
             interaction = string.Empty;
             if (!TryGetDefinition(furniture.ItemId, out var model) || model.TileProperties == null)
                 return false;
-            var bounds = furniture.boundingBox.Value;
-            if (!bounds.Contains(tileX * 64 + 32, tileY * 64 + 32))
+            if (!TryGetRelativeFurnitureTile(furniture, tileX, tileY, out int relativeX, out int relativeY))
                 return false;
-            int relativeX = tileX - bounds.Left / 64;
-            int relativeY = tileY - bounds.Top / 64;
             if (!model.TileProperties.TryGetValue($"{relativeX}, {relativeY}", out var property) &&
                 !model.TileProperties.TryGetValue($"{relativeX},{relativeY}", out property))
                 return false;
@@ -852,6 +898,93 @@ namespace Ts_Core.Services.FurnitureRelated
             return result;
         }
 
+        //----------------------------------------
+        // Weapons on Displayとの描画互換性
+        //----------------------------------------
+
+        /// <summary>他ModのEntry完了後、実際に登録された家具描画Prefixを取得して補正します。</summary>
+        private static void PatchWeaponsOnDisplayDraw(Harmony harmony, System.Reflection.MethodBase furnitureDraw)
+        {
+            try
+            {
+                var patches = Harmony.GetPatchInfo(furnitureDraw);
+                var target = patches?.Prefixes.FirstOrDefault(p =>
+                    p.owner == "com.anthonyhilyard.WeaponsOnDisplay" &&
+                    p.PatchMethod.DeclaringType?.FullName == "WeaponsOnDisplay.FurniturePatches" &&
+                    p.PatchMethod.Name == "draw_Prefix")?.PatchMethod;
+                if (target == null || !target.IsStatic || target.ReturnType != typeof(bool) ||
+                    target.GetParameters().FirstOrDefault()?.ParameterType != typeof(Furniture).MakeByRefType())
+                {
+                    monitor.Log("CustomFurniture: Weapons on Display draw prefix was not found or has an unsupported signature; compatibility patch skipped.", LogLevel.Warn);
+                    return;
+                }
+
+                harmony.Patch(target, transpiler: new HarmonyMethod(typeof(CustomFurnitureService), nameof(ReplaceWeaponsOnDisplayHeldObjectCenter)));
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"CustomFurniture: Weapons on Display draw compatibility patch failed: {ex}", LogLevel.Warn);
+            }
+        }
+
+        /// <summary>
+        /// Weapons on Display 1.0.5の保持アイテム描画ブロック内にある8個の中央座標取得だけを置き換えます。
+        /// 家具本体・照明などの描画は変更しません。ILが一致しない場合は元の命令列を返します。
+        /// </summary>
+        private static IEnumerable<CodeInstruction> ReplaceWeaponsOnDisplayHeldObjectCenter(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = instructions.ToList();
+            var center = AccessTools.PropertyGetter(typeof(NetRectangle), nameof(NetRectangle.Center));
+            var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(GetHeldObjectCenter));
+            var heldField = AccessTools.Field(typeof(StardewValley.Object), nameof(StardewValley.Object.heldObject));
+            var boundsField = AccessTools.Field(typeof(StardewValley.Object), nameof(StardewValley.Object.boundingBox));
+            var isOn = AccessTools.PropertyGetter(typeof(StardewValley.Object), "IsOn");
+            var pointX = AccessTools.Field(typeof(Point), nameof(Point.X));
+            var pointY = AccessTools.Field(typeof(Point), nameof(Point.Y));
+            int start = codes.FindIndex(c => c.LoadsField(heldField));
+            int end = start < 0 || isOn == null ? -1 : codes.FindIndex(start + 1, c => c.Calls(isOn));
+            var matches = new List<int>();
+            if (start >= 0 && end > start && center != null && replacement != null)
+            {
+                for (int i = start + 1; i < end; i++)
+                {
+                    if (codes[i].Calls(center))
+                        matches.Add(i);
+                }
+            }
+
+            // ref FurnitureのboundingBox.Center.X/Yを取得する4組に限定します。
+            bool valid = matches.Count == 8 && matches.Select((i, index) =>
+                i >= 3 && i + 1 < end &&
+                codes[i - 3].opcode == OpCodes.Ldarg_0 &&
+                codes[i - 2].opcode == OpCodes.Ldind_Ref &&
+                codes[i - 1].LoadsField(boundsField) &&
+                codes[i + 1].LoadsField(index % 2 == 0 ? pointX : pointY)).All(x => x);
+            if (!valid)
+            {
+                monitor.Log("CustomFurniture: Weapons on Display held-object draw IL did not match; compatibility patch skipped.", LogLevel.Warn);
+                return codes;
+            }
+
+            var result = new List<CodeInstruction>(codes.Count + matches.Count * 2);
+            for (int i = 0; i < codes.Count; i++)
+            {
+                var code = codes[i];
+                if (!matches.Contains(i))
+                {
+                    result.Add(code);
+                    continue;
+                }
+
+                // Prefixの第1引数はref Furnitureなので、参照を解除して既存の座標補正に渡します。
+                result.Add(new CodeInstruction(OpCodes.Ldarg_0) { labels = code.labels, blocks = code.blocks });
+                result.Add(new CodeInstruction(OpCodes.Ldind_Ref));
+                result.Add(new CodeInstruction(OpCodes.Call, replacement));
+            }
+            monitor.Log("CustomFurniture: Weapons on Display held-object draw compatibility applied (8 coordinate lookups).", LogLevel.Debug);
+            return result;
+        }
+
         private static Point GetHeldObjectCenter(NetRectangle bounds, Furniture furniture)
         {
             var center = bounds.Center;
@@ -892,13 +1025,8 @@ namespace Ts_Core.Services.FurnitureRelated
             {
                 if (!TryGetDefinition(furniture.ItemId, out var model) || model.TileProperties == null)
                     continue;
-                var bounds = furniture.boundingBox.Value;
-                int pixelX = tileX * 64 + 32;
-                int pixelY = tileY * 64 + 32;
-                if (!bounds.Contains(pixelX, pixelY))
+                if (!TryGetRelativeFurnitureTile(furniture, tileX, tileY, out int relativeX, out int relativeY))
                     continue;
-                int relativeX = tileX - bounds.Left / 64;
-                int relativeY = tileY - bounds.Top / 64;
                 string key = $"{relativeX}, {relativeY}";
                 if (model.TileProperties.TryGetValue(key, out var property) &&
                     !string.IsNullOrWhiteSpace(property?.Action))

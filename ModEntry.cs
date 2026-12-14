@@ -133,6 +133,9 @@ namespace Ts_Core
 
             // イベント中のみのタイル置き換え（AnimatedTile対応）
             EventMapTileService.Initialize(helper, Monitor);
+            EventWarpService.Initialize(helper, Monitor, harmony);
+            EventZoomService.Initialize(helper, Monitor, harmony);
+            EventMoveActorsService.Initialize(helper, Monitor);
 
             //----------------------------------------
             // Harmonyパッチ
@@ -359,6 +362,7 @@ namespace Ts_Core
 
             // Custom Flooring（バニラのFlooringを拡張）
             CustomFurnitureService.Initialize(helper, Monitor, harmony);
+            CustomFishAreaService.Initialize(helper, Monitor, harmony);
             CustomFlooringService.Initialize(helper, Monitor, harmony);
             CustomFlooringObjectTextureService.Initialize(helper, Monitor);
 

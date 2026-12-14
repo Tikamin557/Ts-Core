@@ -28,6 +28,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Relationship services and support for third-party marriage APIs
 - Location tracking and location-related services
 - Warp Actions and reusable Warp Providers
+  - Event-ending warp actions with screen and music transition handling
   - Tile property-based warp destinations using `TsCoreWarpPoint`
   - Instant touch-triggered warp actions with the `TsCoreInstantTouchWarp` map property
 - Post Renovation Patch system for applying map patches after FarmHouse renovations and other runtime map changes
@@ -46,9 +47,12 @@ T's Core also includes optional convenience features for players, including a cu
 - Dialogue System for creating data-driven dialogues with conditions, responses, actions, and dialogue chaining
 - Migration System for updating Building Type IDs and Furniture Item IDs stored in existing save data
 - Custom Furniture (`TsCore/CustomFurniture`) with TV and fish tank customization, rotation and texture variants, previews, menu labels, descriptions, and per-tile interactions
+  - Compatibility with PreciseFurniture placement and Weapons on Display furniture actions and held-item positioning
+- Custom Fish Areas (`TsCore/CustomFishAreas`) for animated fish and decorations on normal and temporary event maps, with exclusions, shadows, distribution options, and item conditions
 - Quick Trash (default: Tab) to discard cursor-held items from the normal inventory menu
 - Customizable Notification System and Notification Themes
 - `tsCoreChangeMapTile` event command for temporary tile changes (including animated tiles), with automatic restoration after the event
+- `TsCoreEventZoom` for temporary event-only game zoom and `TsCoreMoveActors` for simultaneous relative movement of event actors
 - Content Patcher tokens and integration
   - `ModConfig` token to read other installed mods' configuration values (with Content Patcher ConfigSchema default fallback)
   - Extended Content Pack reload tools for development, including optional translation file reloading
@@ -96,7 +100,7 @@ The Modder Guide covers:
 - Relationship Services
 - Location Services
 - Warp Services, custom Warp Providers, tile property-based warp destinations, and Instant Touch Warp
-- [Event Commands](docs/ModderGuide_EventCommands.md), including `tsCoreChangeMapTile`
+- [Event Commands](docs/ModderGuide_EventCommands.md), including `tsCoreChangeMapTile`, event-ending warps, `TsCoreEventZoom`, and `TsCoreMoveActors`
 - Post Renovation Patch system
 - Map Properties
 - Building Services and custom Building Providers
@@ -109,6 +113,7 @@ The Modder Guide covers:
 - Ingredient-Free Recipes
 - Dialogue System
 - [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TVs, fish tanks, and appearance variants
+- [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md), including temporary event maps, exclusions, item conditions, and shadow settings
 - [Migration System](docs/ModderGuide_MigrationSystem.md), including furniture and fish tank migration with contents
 - Notification System and custom Notification Themes
 - Content Patcher Integration and Tokens, including `ModConfig`
@@ -121,10 +126,13 @@ The Modder Guide covers:
 - Debug and reload commands
 
 T's Core provides custom Data Assets which allow Content Patcher packs to register Warp Providers, Building Providers, BigCraftable Extensions, Dialogues, Notification Themes, migration definitions, Post Renovation Patches, and Polyamory Sweet Rooms spouse room presets, as well as Mod Conflict Warnings, without writing C# code. Custom Object spawn/drop definitions and retired Location warning settings can also be registered through Content Patcher.
+Custom fish area definitions can be registered through `TsCore/CustomFishAreas`.
 
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.6: [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md) for decorative aquatic environments; [Event Commands](docs/ModderGuide_EventCommands.md) for event-ending warps, temporary zoom, and moving multiple actors. [Custom Furniture](docs/ModderGuide_CustomFurniture.md) improves PreciseFurniture tile interaction and Weapons on Display compatibility.
 
 New in v2.1.5: [Custom Objects](docs/ModderGuide_CustomObjects.md) adds BigCraftable equipment, large resource clumps and `PreventRemoval` protection; [Map Properties](docs/ModderGuide_MapProperties.md) adds fruit tree debris and ground texture settings; [Content Patcher Integration](docs/ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload) adds translation reloading. Also fixed PreciseFurniture fish tank compatibility, normal warp fades, and the chat box position after loading a save at a zoom below 100%.
 

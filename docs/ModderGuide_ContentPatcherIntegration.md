@@ -13,6 +13,7 @@ This guide explains how to use the public features provided by **T's Core** in C
 - 📄 [Building Services](ModderGuide_BuildingServices.md)
 - 📄 [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
 - 📄 [Custom Objects](ModderGuide_CustomObjects.md)
+- 📄 [Custom Fish Areas](ModderGuide_CustomFishAreas.md)
 - 📄 [Custom Flooring](ModderGuide_CustomFlooring.md)
 - 📄 [Custom Recipe Pages](ModderGuide_CustomRecipePages.md)
 - 📄 [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
@@ -508,6 +509,7 @@ TsCore/TerrainFeaturesButtons
 TsCore/CustomObjectSpawns
 TsCore/CustomObjectDrops
 TsCore/IgnoreMissingLocationWarnings
+TsCore/CustomFishAreas
 ```
 
 When developing a Content Patcher Content Pack which edits these assets, use:
@@ -527,6 +529,8 @@ For detailed information about each Data Asset, see its corresponding system gui
 `TsCore/CustomObjectSpawns` and `TsCore/CustomObjectDrops` (v2.1.2+) define Object spawning and additional drops for supported breakable Objects. v2.1.4 expands spawning to forage, barrels/crates, storage and treasure chests, one-time spawning, and more. See [Custom Objects](ModderGuide_CustomObjects.md).
 
 `TsCore/IgnoreMissingLocationWarnings` (v2.1.2) changes warnings for explicitly registered retired Locations to TRACE. See [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings).
+
+`TsCore/CustomFishAreas` (v2.1.6) defines areas for fish and aquarium decorations on regular and temporary event maps. See [Custom Fish Areas](ModderGuide_CustomFishAreas.md).
 
 Trigger Actions using `TsCoreTimeChanged` are registered through the normal `Data/TriggerActions` asset, not a separate T's Core Data Asset. See [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged).
 

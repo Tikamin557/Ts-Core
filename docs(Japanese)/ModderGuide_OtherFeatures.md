@@ -455,3 +455,7 @@ Dungeon
 ← [READMEに戻る](../../README.md)
 
 ← [Modder Guideに戻る](ModderGuide.md)
+
+## イベントと家具の互換性改善（v2.1.6）
+
+イベント終了時のWarp・暗転・BGMの引き継ぎについては [Event Commands](ModderGuide_EventCommands.md) を参照してください。PreciseFurnitureとWeapons on Displayの家具互換性については [Custom Furniture](ModderGuide_CustomFurniture.md) を参照してください。

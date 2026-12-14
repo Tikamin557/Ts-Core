@@ -29,6 +29,8 @@ namespace Ts_Core.Services.WarpRelated
         /// </summary>
         private sealed class OverlayState
         {
+            public long EventCoverTicks;
+            public bool IsEventWarpDispatch;
             public float Alpha;
             public float TargetAlpha;
             public bool IsActive;
@@ -54,6 +56,28 @@ namespace Ts_Core.Services.WarpRelated
             helper.Events.GameLoop.UpdateTicked +=
                 OnUpdateTicked;
         }
+
+        /// <summary>
+        /// イベント終了からWarp完了まで、元のマップを表示しないための暗転です。
+        /// 通常のWarp暗転とは独立して管理します。
+        /// </summary>
+        internal static void BeginEventCover() => States.Value.EventCoverTicks = 1800;
+
+        internal static bool IsEventWarpDispatch
+        {
+            get => States.Value.IsEventWarpDispatch;
+            set => States.Value.IsEventWarpDispatch = value;
+        }
+
+        internal static bool HasEventCover => States.Value.EventCoverTicks > 0;
+
+        internal static void ExtendEventCover(int blackoutDurationMs)
+        {
+            if (HasEventCover)
+                States.Value.EventCoverTicks = 1800L + Math.Max(0, blackoutDurationMs) * 60L / 1000L;
+        }
+
+        internal static void EndEventCover() => States.Value.EventCoverTicks = 0;
 
         //----------------------------------------
         // 表示
@@ -118,6 +142,10 @@ namespace Ts_Core.Services.WarpRelated
             UpdateTickedEventArgs e)
         {
             OverlayState state = States.Value;
+
+            // 異常終了時に暗転が残り続けないようにする。
+            if (state.EventCoverTicks > 0)
+                state.EventCoverTicks--;
 
             if (!state.IsActive)
                 return;
@@ -208,8 +236,8 @@ namespace Ts_Core.Services.WarpRelated
         {
             OverlayState state = States.Value;
 
-            if (!state.IsActive
-                || state.Alpha <= 0f)
+            if (!HasEventCover && (!state.IsActive
+                || state.Alpha <= 0f))
             {
                 return;
             }
@@ -235,7 +263,7 @@ namespace Ts_Core.Services.WarpRelated
                     0,
                     viewport.Width,
                     viewport.Height),
-                Color.Black * state.Alpha);
+                Color.Black * (HasEventCover ? 1f : state.Alpha));
 
             spriteBatch.End();
         }

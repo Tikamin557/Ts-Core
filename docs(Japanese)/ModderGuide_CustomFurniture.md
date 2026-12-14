@@ -150,3 +150,13 @@ PublicAccessTVで追加されたTV番組が表示されなくなる問題を修�
 ## v2.1.5 PreciseFurniture互換性修正
 
 PreciseFurnitureによるピクセル単位の移動後の水槽位置に合わせて `FishArea` を適用し、魚・装飾品の表示領域がずれる問題を修正しました。回転ごとの `RotationVariants.FishAreas` も従来どおり使用できます。Content Pack側の定義変更は不要です。
+
+## v2.1.6 家具互換性修正
+
+- PreciseFurniture：タイル境界からピクセル単位で移動した家具の `TileProperties` の `Action`・`Interaction` 判定を修正しました。操作対象タイルにカーソルがある場合はその実ピクセル位置を、その他の判定には従来のタイル中央を使用し、移動後の当たり判定矩形を基準に相対タイル座標を求めます。
+- Weapons on Display：カスタム家具のActionを先に判定するよう調整しました。また、Weapons on Display 1.0.5の独自家具描画に `Table`・`ItemOffset` の保持アイテム座標補正を適用します。他Modの描画実装が変更された場合は、描画互換パッチをスキップして警告を出力することがあります。
+- 既存のContent Packの定義変更は不要です。
+
+## マップ上に魚だけを描画する場合（v2.1.6）
+
+実際の水槽家具を配置せずに魚や装飾品を描画する場合は [Custom Fish Areas](ModderGuide_CustomFishAreas.md) を使用してください。そちらは `TsCore/CustomFishAreas` の独立したデータアセットで、`FishArea` はテクスチャ座標ではなくマップの絶対タイル座標で指定します。

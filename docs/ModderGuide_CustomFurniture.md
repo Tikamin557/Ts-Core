@@ -150,3 +150,13 @@ Fixed an issue preventing PublicAccessTV's added TV channels from appearing. The
 ## v2.1.5 PreciseFurniture compatibility
 
 The `FishArea` display bounds are applied after PreciseFurniture recalculates the tank bounds, using the moved furniture's bounding box. Fish and decorations therefore follow pixel-level furniture placement. Per-rotation `RotationVariants.FishAreas` still work as before. No Content Pack definition changes are required.
+
+## v2.1.6 furniture compatibility
+
+- PreciseFurniture: corrected `TileProperties` Action and Interaction detection for furniture moved away from tile boundaries. The moved collision bounds are used to calculate relative tile coordinates. When the cursor is in the queried tile, its actual pixel position is used; other checks retain the normal tile-center behavior.
+- Weapons on Display: custom furniture Actions are checked first, and the held-item positioning adjustment for `Table` and `ItemOffset` is applied to Weapons on Display 1.0.5's custom drawing code. If that mod changes its drawing implementation, the draw compatibility patch may be skipped with a warning.
+- No Content Pack definition changes are required.
+
+## Rendering fish without furniture (v2.1.6)
+
+To display fish and decorations directly on maps instead of placing a fish tank, use [Custom Fish Areas](ModderGuide_CustomFishAreas.md). This uses the separate `TsCore/CustomFishAreas` asset, whose `FishArea` coordinates are absolute map tiles rather than source-texture pixels.

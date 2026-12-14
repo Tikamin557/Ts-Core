@@ -351,6 +351,12 @@ namespace Ts_Core.Services.WarpRelated
                 blackoutDurationMs
                 ?? defaultBlackoutDuration;
 
+            // イベント終了専用の暗転は、指定された暗転時間も含めて維持する。
+            bool eventCover = WarpBlackoutOverlayService.IsEventWarpDispatch
+                && WarpBlackoutOverlayService.HasEventCover;
+            if (eventCover)
+                WarpBlackoutOverlayService.ExtendEventCover(blackoutDuration);
+
             // 通常Warpで暗転時間が0の場合は、バニラのフェードのみを使用する。
             // 独自の暗転を重ねると、バニラのフェード中も画面が完全に暗転してしまう。
             bool useVanillaFade =
@@ -421,8 +427,15 @@ namespace Ts_Core.Services.WarpRelated
 
             if (useVanillaFade)
             {
+                LocationRequest request = Game1.getLocationRequest(location);
+                if (eventCover)
+                    request.OnWarp += WarpBlackoutOverlayService.EndEventCover;
+
+                if (eventCover)
+                    Ts_Core.Services.EventRelated.EventWarpService.PrepareDestinationMusic(request);
+
                 Game1.warpFarmer(
-                    Game1.getLocationRequest(location),
+                    request,
                     point.X,
                     point.Y,
                     direction);
@@ -450,6 +463,8 @@ namespace Ts_Core.Services.WarpRelated
 
                 locationRequest.OnWarp += () =>
                 {
+                    if (eventCover)
+                        WarpBlackoutOverlayService.EndEventCover();
                     //----------------------------------------
                     // プレイヤー再表示
                     //----------------------------------------
@@ -477,6 +492,9 @@ namespace Ts_Core.Services.WarpRelated
                 //----------------------------------------
                 // Warp要求
                 //----------------------------------------
+
+                if (eventCover)
+                    Ts_Core.Services.EventRelated.EventWarpService.PrepareDestinationMusic(locationRequest);
 
                 Game1.warpFarmer(
                     locationRequest,
