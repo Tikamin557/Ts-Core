@@ -1,4 +1,4 @@
-# Custom Fish Areas (v2.1.6)
+# Custom Fish Areas (v2.1.6+)
 
 ← [Back to Modder Guide](ModderGuide.md)
 
@@ -19,6 +19,8 @@ Require T's Core **2.1.6 or later** in your Content Pack's `manifest.json`:
   }
 ]
 ```
+
+If you use the `DrawLayer` property added in v2.1.7, set `MinimumVersion` to `2.1.7` instead.
 
 Register the definitions using Content Patcher `EditData`. Each entry key must be unique; use your mod ID as a prefix. The target location/map must be provided separately by the game or by a Content Pack.
 
@@ -57,6 +59,7 @@ Replace `Custom_YourMod_Underwater` with your location's internal name. The exam
 | `LocationName` | String (required) | Internal location name or unique location name. For temporary event maps, see below. |
 | `FishArea` | Rectangle (required) | Display area using absolute map tile coordinates. Width and Height must be positive. |
 | `ExcludedAreas` | Rectangle list; `[]` | Areas that fish, bubbles, shadows and floor decorations should avoid. |
+| `DrawLayer` | String; `Default` | Drawing order relative to characters and event actors (v2.1.7+); see below. |
 | `SpreadFloorDecorations` | Boolean; `false` | Distributes aquarium floor decorations vertically throughout available space rather than only near the bottom. |
 | `SpreadBottomFish` | Boolean; `false` | Distributes the individual baseline positions of bottom-dwelling creatures vertically, rather than keeping all of them at the bottom. |
 | `FishShadowMode` | String; `Bottom` | Shadow behavior for swimming fish; see below. |
@@ -75,6 +78,48 @@ All three rectangle types (`FishArea`, `ExcludedAreas`, and `FishShadowArea`) us
 - Width/Height are counts of tiles. The above area covers X=2–21 and Y=2–13 inclusive (20 × 12 tiles). One game tile equals 64 world pixels.
 - Unlike the `FishArea` property of actual Custom Furniture tanks, these are not source-texture pixels.
 - Multiple definitions can target the same location; their display areas may overlap. Each definition has its own fish, decorations, exclusions and shadow settings. For example, use one area for swimming fish and another for the seabed inhabitants.
+
+<a id="drawlayer"></a>
+
+### DrawLayer (v2.1.7)
+
+Set `DrawLayer` on each area definition to control its drawing order relative to characters, including temporary event actors.
+
+| Value | Behavior |
+|-------|----------|
+| `Default` | Default. Preserves the v2.1.6 world-sorted drawing behavior. |
+| `BehindCharacters` | Draws the entire area before the normal world-sorted contents, behind characters and event actors. |
+| `InFrontOfCharacters` | Draws the entire area after the normal world-sorted contents, including characters, event actors, and the normal Front layer. |
+
+Omitting the property preserves existing behavior. Values are case-insensitive; unknown values log a warning and fall back to `Default`.
+
+The setting applies to the entire definition: swimming fish, bottom-dwelling creatures, decorations, bubbles, and shadows. Their internal depth sorting is preserved. It does not change actual fish tank furniture or insert a new TMX layer. All three modes draw before `TsCoreAlwaysFront` and vanilla `AlwaysFront`.
+
+For example, use separate definitions for seabed decorations and swimming fish on an event map:
+
+```json
+{
+  "Action": "EditData",
+  "Target": "TsCore/CustomFishAreas",
+  "Entries": {
+    "{{ModId}}_Seabed": {
+      "LocationName": "Custom_YourMod_UnderwaterEvent",
+      "FishArea": { "X": 2, "Y": 2, "Width": 20, "Height": 12 },
+      "DrawLayer": "BehindCharacters",
+      "SpreadFloorDecorations": true,
+      "Items": [ { "ItemId": "(O)393", "Count": 4 } ]
+    },
+    "{{ModId}}_SwimmingFish": {
+      "LocationName": "Custom_YourMod_UnderwaterEvent",
+      "FishArea": { "X": 2, "Y": 2, "Width": 20, "Height": 12 },
+      "DrawLayer": "InFrontOfCharacters",
+      "Items": [ { "ItemId": "(O)129", "Count": 5 } ]
+    }
+  }
+}
+```
+
+This lets an event actor such as a submarine appear above the seabed decorations while swimming fish appear in front of it. Require T's Core **2.1.7 or later** when using `DrawLayer`.
 
 ### ExcludedAreas
 
@@ -135,7 +180,7 @@ Areas are created or refreshed when entering the location, when the temporary ma
 
 ## Rendering and map design
 
-The contents render during the game's world-sorted drawing step, before the vanilla AlwaysFront layer. Draw foreground scenery in suitable map layers to cover creatures when needed; exclusions prevent them from entering rectangular obstacles even when foreground tiles do not cover them. Supply your own water/background tiles and decorations for the environment.
+By default, the contents render during the game's world-sorted drawing step. Use `DrawLayer` (v2.1.7+) to draw an entire area behind or in front of characters. All modes draw before `TsCoreAlwaysFront` and vanilla `AlwaysFront`. Draw foreground scenery in suitable map layers to cover creatures when needed; exclusions prevent them from entering rectangular obstacles even when foreground tiles do not cover them. Supply your own water/background tiles and decorations for the environment.
 
 To troubleshoot, check the SMAPI log for `CustomFishAreas` warnings and verify the location name, coordinates, positive dimensions, and item IDs. Use [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md) for reload tools.
 

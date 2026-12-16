@@ -80,7 +80,7 @@ T's Core currently provides the following systems.
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
 | Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and other optional behavior. |
 | Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV and fish tank features, rotation and texture variants, previews, menu labels, descriptions, and tile interactions. |
-| Custom Fish Areas | `TsCore/CustomFishAreas` renders fish and aquarium decorations on normal and temporary event maps without placing furniture. |
+| Custom Fish Areas | `TsCore/CustomFishAreas` renders fish and aquarium decorations on normal and temporary event maps without placing furniture, with optional drawing layer control (v2.1.7). |
 | Migration System | Migrates Building Type IDs and Furniture Item IDs, including fish tanks with contents. |
 | Notification System | Provides customizable on-screen notifications and Notification Themes. |
 | Content Patcher Integration | Provides additional Content Patcher development and configuration features. |
@@ -310,3 +310,7 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - Added `TsCoreEventZoom` for temporary event-only zoom and `TsCoreMoveActors` for simultaneous relative movement of existing event actors.
 - Added [Custom Fish Areas](ModderGuide_CustomFishAreas.md) (`TsCore/CustomFishAreas`) for normal and temporary event maps, including tile-based regions, exclusions, individual item conditions, distribution of bottom-dwelling creatures and decorations, shadow modes, and shadow areas.
 - [Custom Furniture](ModderGuide_CustomFurniture.md): fixed tile Action and Interaction detection with PreciseFurniture and improved custom furniture Action and Table/ItemOffset compatibility with Weapons on Display.
+
+## What changed in v2.1.7
+
+- [Custom Fish Areas](ModderGuide_CustomFishAreas.md#drawlayer): added `DrawLayer` to control whether each area is drawn behind or in front of characters and event actors, while preserving the previous drawing order by default.

@@ -146,6 +146,12 @@ namespace Ts_Core.Services.FurnitureRelated
                 new[] { typeof(Texture2D), typeof(Vector2), typeof(Rectangle?), typeof(Color), typeof(float),
                     typeof(Vector2), typeof(Vector2), typeof(SpriteEffects), typeof(float) });
             var replacement = AccessTools.Method(typeof(CustomFishAreaDrawing), nameof(DrawShadow));
+            if (shadow == null || draw == null || replacement == null)
+            {
+                shadowReady = false;
+                monitor.Log("CustomFishAreas: shadow draw members were not found; vanilla shadow positions retained.", LogLevel.Warn);
+                return codes;
+            }
             var matches = new List<int>();
             for (int i = 0; i < codes.Count; i++)
             {
@@ -249,9 +255,12 @@ namespace Ts_Core.Services.FurnitureRelated
             var codes = instructions.ToList();
             var lerp = AccessTools.Method(typeof(Utility), nameof(Utility.Lerp),
                 new[] { typeof(float), typeof(float), typeof(float) });
-            var matches = codes.Select((c, i) => (c, i)).Where(x => x.c.Calls(lerp)).Select(x => x.i).ToArray();
-            DecorationReady = matches.Length == 3 && matches[1] >= 4 &&
-                codes[matches[1] - 4].LoadsField(AccessTools.Field(typeof(Vector2), nameof(Vector2.Y))) &&
+            var yField = AccessTools.Field(typeof(Vector2), nameof(Vector2.Y));
+            var replacement = AccessTools.Method(typeof(CustomFishAreaDrawing), nameof(GetDecorationDepth));
+            var matches = lerp == null ? Array.Empty<int>() :
+                codes.Select((c, i) => (c, i)).Where(x => x.c.Calls(lerp)).Select(x => x.i).ToArray();
+            DecorationReady = yField != null && replacement != null && matches.Length == 3 && matches[1] >= 4 &&
+                codes[matches[1] - 4].LoadsField(yField) &&
                 codes[matches[1] - 2].opcode == OpCodes.Ldc_R4 &&
                 Equals(codes[matches[1] - 2].operand, 20f);
             if (!DecorationReady)
@@ -265,8 +274,7 @@ namespace Ts_Core.Services.FurnitureRelated
             loadTank.labels.AddRange(original.labels);
             loadTank.blocks.AddRange(original.blocks);
             codes[index] = loadTank;
-            codes.Insert(index + 1, new CodeInstruction(OpCodes.Call,
-                AccessTools.Method(typeof(CustomFishAreaDrawing), nameof(GetDecorationDepth))));
+            codes.Insert(index + 1, new CodeInstruction(OpCodes.Call, replacement));
             return codes;
         }
 

@@ -6,6 +6,8 @@ namespace Ts_Core.Models.ContentPatcherRelated
         public string LocationName { get; set; } = string.Empty;
         public CustomFishAreaRectangle FishArea { get; set; } = new();
         public List<CustomFishAreaRectangle> ExcludedAreas { get; set; } = new();
+        /// <summary>キャラクターに対する仮想水槽全体の描画位置です。未指定時は従来の描画順を維持します。</summary>
+        public string DrawLayer { get; set; } = "Default";
         public bool SpreadFloorDecorations { get; set; }
         public bool SpreadBottomFish { get; set; }
         public string FishShadowMode { get; set; } = "Bottom";

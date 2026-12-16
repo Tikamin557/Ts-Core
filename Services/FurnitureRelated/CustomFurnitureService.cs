@@ -639,16 +639,21 @@ namespace Ts_Core.Services.FurnitureRelated
         private static IEnumerable<CodeInstruction> ReplaceMenuTextureLoad(IEnumerable<CodeInstruction> instructions)
         {
             var codes = ReplaceTextureLoad(instructions, nameof(GetMenuTexture)).ToList();
-            var getter = AccessTools.Method(typeof(Furniture), "getScaleSize");
+            // PC版とAndroid版では倍率取得メソッドの名前と宣言型が異なります。
+            // Android版のdrawInMenuはItem.getScaleSizeForMenuを仮想呼び出しします。
+            var desktopGetter = AccessTools.Method(typeof(Furniture), "getScaleSize", Type.EmptyTypes);
+            var mobileGetter = AccessTools.Method(typeof(Item), "getScaleSizeForMenu", Type.EmptyTypes);
             var fit = AccessTools.Method(typeof(CustomFurnitureService), nameof(FitMenuScale));
-            int index = codes.FindIndex(c => c.Calls(getter));
+            int index = codes.FindIndex(c =>
+                (desktopGetter != null && c.Calls(desktopGetter)) ||
+                (mobileGetter != null && c.Calls(mobileGetter)));
             if (index < 0 || fit == null)
             {
                 monitor.Log("CustomFurniture: menu scale call was not found; FitInMenu is unavailable.", LogLevel.Warn);
                 return codes;
             }
 
-            // getScaleSize の戻り値のみ補正し、scaleSize 引数や DrawMenuIcons は変更しません。
+            // 倍率取得メソッドの戻り値のみ補正し、scaleSize 引数や DrawMenuIcons は変更しません。
             codes.InsertRange(index + 1, new[]
             {
                 new CodeInstruction(OpCodes.Ldarg_0),
@@ -670,7 +675,7 @@ namespace Ts_Core.Services.FurnitureRelated
             var getter = AccessTools.Method(typeof(StardewValley.ItemTypeDefinitions.ParsedItemData),
                 nameof(StardewValley.ItemTypeDefinitions.ParsedItemData.GetTexture));
             var replacement = AccessTools.Method(typeof(CustomFurnitureService), replacementName);
-            int index = codes.FindIndex(c => c.Calls(getter));
+            int index = getter == null ? -1 : codes.FindIndex(c => c.Calls(getter));
             if (index < 0 || replacement == null)
                 return codes;
 
@@ -747,7 +752,7 @@ namespace Ts_Core.Services.FurnitureRelated
                 new[] { typeof(Texture2D), typeof(Vector2), typeof(Rectangle?), typeof(Color),
                     typeof(float), typeof(Vector2), typeof(float), typeof(SpriteEffects), typeof(float) });
             var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(DrawTankLayers));
-            int index = codes.FindIndex(c => c.Calls(draw));
+            int index = draw == null ? -1 : codes.FindIndex(c => c.Calls(draw));
             virtualTankGlassPatched = index >= 0 && replacement != null;
             if (index < 0 || replacement == null)
             {
@@ -880,7 +885,7 @@ namespace Ts_Core.Services.FurnitureRelated
             var center = AccessTools.PropertyGetter(typeof(NetRectangle), nameof(NetRectangle.Center));
             var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(GetHeldObjectCenter));
             var heldField = AccessTools.Field(typeof(StardewValley.Object), nameof(StardewValley.Object.heldObject));
-            int firstHeld = codes.FindIndex(c => c.LoadsField(heldField));
+            int firstHeld = heldField == null ? -1 : codes.FindIndex(c => c.LoadsField(heldField));
             if (firstHeld < 0 || center == null || replacement == null)
                 return codes;
             var result = new List<CodeInstruction>(codes.Count);
@@ -941,7 +946,7 @@ namespace Ts_Core.Services.FurnitureRelated
             var isOn = AccessTools.PropertyGetter(typeof(StardewValley.Object), "IsOn");
             var pointX = AccessTools.Field(typeof(Point), nameof(Point.X));
             var pointY = AccessTools.Field(typeof(Point), nameof(Point.Y));
-            int start = codes.FindIndex(c => c.LoadsField(heldField));
+            int start = heldField == null ? -1 : codes.FindIndex(c => c.LoadsField(heldField));
             int end = start < 0 || isOn == null ? -1 : codes.FindIndex(start + 1, c => c.Calls(isOn));
             var matches = new List<int>();
             if (start >= 0 && end > start && center != null && replacement != null)
@@ -954,7 +959,8 @@ namespace Ts_Core.Services.FurnitureRelated
             }
 
             // ref FurnitureのboundingBox.Center.X/Yを取得する4組に限定します。
-            bool valid = matches.Count == 8 && matches.Select((i, index) =>
+            bool valid = boundsField != null && pointX != null && pointY != null &&
+                matches.Count == 8 && matches.Select((i, index) =>
                 i >= 3 && i + 1 < end &&
                 codes[i - 3].opcode == OpCodes.Ldarg_0 &&
                 codes[i - 2].opcode == OpCodes.Ldind_Ref &&
@@ -1358,7 +1364,7 @@ namespace Ts_Core.Services.FurnitureRelated
             var original = AccessTools.Method(typeof(TemporaryAnimatedSprite), nameof(TemporaryAnimatedSprite.draw),
                 new[] { typeof(SpriteBatch), typeof(bool), typeof(int), typeof(int), typeof(float) });
             var replacement = AccessTools.Method(typeof(CustomFurnitureService), nameof(DrawScreenSprite));
-            drawPatched = codes.Count(c => c.Calls(original)) == 2;
+            drawPatched = original != null && replacement != null && codes.Count(c => c.Calls(original)) == 2;
             if (!drawPatched)
             {
                 monitor.Log("CustomFurniture: TV.draw screen calls could not be identified; patch skipped.", LogLevel.Warn);
@@ -1367,7 +1373,7 @@ namespace Ts_Core.Services.FurnitureRelated
             var result = new List<CodeInstruction>();
             foreach (var code in codes)
             {
-                if (code.Calls(original))
+                if (original != null && code.Calls(original))
                 {
                     var loadTv = new CodeInstruction(OpCodes.Ldarg_0);
                     loadTv.labels.AddRange(code.labels);

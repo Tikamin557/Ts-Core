@@ -48,7 +48,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Migration System for updating Building Type IDs and Furniture Item IDs stored in existing save data
 - Custom Furniture (`TsCore/CustomFurniture`) with TV and fish tank customization, rotation and texture variants, previews, menu labels, descriptions, and per-tile interactions
   - Compatibility with PreciseFurniture placement and Weapons on Display furniture actions and held-item positioning
-- Custom Fish Areas (`TsCore/CustomFishAreas`) for animated fish and decorations on normal and temporary event maps, with exclusions, shadows, distribution options, and item conditions
+- Custom Fish Areas (`TsCore/CustomFishAreas`) for animated fish and decorations on normal and temporary event maps, with exclusions, shadows, distribution options, item conditions, and drawing layer control
 - Quick Trash (default: Tab) to discard cursor-held items from the normal inventory menu
 - Customizable Notification System and Notification Themes
 - `tsCoreChangeMapTile` event command for temporary tile changes (including animated tiles), with automatic restoration after the event
@@ -113,7 +113,7 @@ The Modder Guide covers:
 - Ingredient-Free Recipes
 - Dialogue System
 - [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TVs, fish tanks, and appearance variants
-- [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md), including temporary event maps, exclusions, item conditions, and shadow settings
+- [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md), including temporary event maps, exclusions, item conditions, shadow settings, and drawing layers
 - [Migration System](docs/ModderGuide_MigrationSystem.md), including furniture and fish tank migration with contents
 - Notification System and custom Notification Themes
 - Content Patcher Integration and Tokens, including `ModConfig`
@@ -131,6 +131,8 @@ Custom fish area definitions can be registered through `TsCore/CustomFishAreas`.
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.7: [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md#drawlayer) adds `DrawLayer` to draw aquatic scenery behind or in front of characters and event actors.
 
 New in v2.1.6: [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md) for decorative aquatic environments; [Event Commands](docs/ModderGuide_EventCommands.md) for event-ending warps, temporary zoom, and moving multiple actors. [Custom Furniture](docs/ModderGuide_CustomFurniture.md) improves PreciseFurniture tile interaction and Weapons on Display compatibility.
 

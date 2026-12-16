@@ -11,6 +11,14 @@ using Ts_Core.Models.ContentPatcherRelated;
 
 namespace Ts_Core.Services.FurnitureRelated
 {
+    /// <summary>通常のワールド描画に対する仮想水槽の描画位置です。</summary>
+    internal enum FishAreaDrawLayer
+    {
+        Default,
+        BehindCharacters,
+        InFrontOfCharacters
+    }
+
     /// <summary>家具一覧に登録しない描画専用の水槽です。</summary>
     internal sealed class VirtualFishAreaTank : FishTankFurniture
     {
@@ -114,6 +122,7 @@ namespace Ts_Core.Services.FurnitureRelated
             }
         }
 
+        internal FishAreaDrawLayer DrawLayer { get; }
         internal bool SpreadFloorDecorations { get; }
         internal bool SpreadBottomFish { get; }
         internal FishAreaShadowMode ShadowMode { get; }
@@ -156,11 +165,12 @@ namespace Ts_Core.Services.FurnitureRelated
             Math.Clamp((GetPlacement(fish).ShadowDistance - 16f) / 80f, 0f, 1f);
 
         internal VirtualFishAreaTank(Rectangle area, GameLocation location, CustomFishAreaModel model,
-            FishAreaShadowMode shadowMode, Rectangle? shadowArea)
+            FishAreaShadowMode shadowMode, Rectangle? shadowArea, FishAreaDrawLayer drawLayer)
             : base("2414", Vector2.Zero)
         {
             this.area = area;
             exclusions = new FishAreaExclusions(area, model.ExcludedAreas);
+            DrawLayer = drawLayer;
             SpreadFloorDecorations = model.SpreadFloorDecorations;
             SpreadBottomFish = model.SpreadBottomFish;
             ShadowMode = shadowMode;
@@ -303,6 +313,7 @@ namespace Ts_Core.Services.FurnitureRelated
             helper.Events.GameLoop.ReturnedToTitle += (_, _) => States.ResetAllScreens();
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
             helper.Events.Display.RenderingStep += OnRenderingStep;
+            helper.Events.Display.RenderedStep += OnRenderedStep;
         }
 
         private static void OnAssetRequested(object? sender, AssetRequestedEventArgs e)
@@ -432,7 +443,13 @@ namespace Ts_Core.Services.FurnitureRelated
                     monitor.Log($"CustomFishAreas '{key}': invalid FishShadowArea; using the default RandomFollowFish behavior. {ex.Message}", LogLevel.Warn);
                 }
             }
-            var tank = new VirtualFishAreaTank(bounds, location, model, shadowMode, shadowArea);
+            if (!Enum.TryParse<FishAreaDrawLayer>(model.DrawLayer, true, out var drawLayer) ||
+                !Enum.IsDefined(typeof(FishAreaDrawLayer), drawLayer))
+            {
+                monitor.Log($"CustomFishAreas '{key}': unknown DrawLayer '{model.DrawLayer}'; using Default.", LogLevel.Warn);
+                drawLayer = FishAreaDrawLayer.Default;
+            }
+            var tank = new VirtualFishAreaTank(bounds, location, model, shadowMode, shadowArea, drawLayer);
             foreach (var entry in activeItems)
             {
                 var item = ItemRegistry.Create(entry.ItemId, allowNull: true);
@@ -512,22 +529,83 @@ namespace Ts_Core.Services.FurnitureRelated
             }
         }
 
-        /// <summary>通常のワールド描画に参加し、AlwaysFrontより前に描画します。</summary>
+        /// <summary>World_Sorted開始時に背面指定を描画し、Defaultは従来どおり通常の深度ソートに参加させます。</summary>
         private static void OnRenderingStep(object? sender, RenderingStepEventArgs e)
         {
-            if (e.Step != RenderSteps.World_Sorted || !Context.IsWorldReady || !CustomFurnitureService.VirtualTankDrawingReady)
+            if (e.Step != RenderSteps.World_Sorted || !TryGetDrawingState(out var state))
                 return;
-            var state = States.Value;
-            if (Game1.currentLocation is not { } location ||
-                !ReferenceEquals(state.Location, location) || state.Revision != revision ||
-                !string.Equals(state.LocationName, GetLocationName(location), StringComparison.OrdinalIgnoreCase))
+
+            DrawSeparateLayer(state, e.SpriteBatch, FishAreaDrawLayer.BehindCharacters);
+            DrawTanks(state, e.SpriteBatch, FishAreaDrawLayer.Default);
+        }
+
+        /// <summary>キャラクターと通常Frontの描画後、TsCoreAlwaysFrontやAlwaysFrontより前に前面指定を描画します。</summary>
+        [EventPriority(EventPriority.High)]
+        private static void OnRenderedStep(object? sender, RenderedStepEventArgs e)
+        {
+            if (e.Step != RenderSteps.World_Sorted || !TryGetDrawingState(out var state))
                 return;
+
+            DrawSeparateLayer(state, e.SpriteBatch, FishAreaDrawLayer.InFrontOfCharacters);
+        }
+
+        /// <summary>通常マップ・イベントマップとも、現在のLocationに対応する描画状態だけを使用します。</summary>
+        private static bool TryGetDrawingState(out State state)
+        {
+            state = null!;
+            if (!Context.IsWorldReady || !CustomFurnitureService.VirtualTankDrawingReady)
+                return false;
+
+            state = States.Value;
+            return Game1.currentLocation is { } location &&
+                ReferenceEquals(state.Location, location) && state.Revision == revision &&
+                string.Equals(state.LocationName, GetLocationName(location), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 通常の深度ソートから独立した描画パスにすることで、魚・底生生物・装飾品・泡・影を
+        /// まとめてキャラクターの背面または前面に配置します。
+        /// パス内部では従来と同じ深度ソートを使用し、終了後は必ずWorld_Sortedの描画設定に戻します。
+        /// </summary>
+        private static void DrawSeparateLayer(State state, SpriteBatch batch, FishAreaDrawLayer layer)
+        {
+            // 指定された仮想水槽がない場合はバッチに一切触れません。
+            if (!state.Tanks.Any(t => t.Tank.DrawLayer == layer))
+                return;
+
+            // SDV 1.6のWorld_Sortedは前後のイベントともFrontToBack / AlphaBlend / PointClampです。
+            batch.End();
+            try
+            {
+                batch.Begin(SpriteSortMode.FrontToBack, BlendState.AlphaBlend, SamplerState.PointClamp);
+                try
+                {
+                    DrawTanks(state, batch, layer);
+                }
+                finally
+                {
+                    batch.End();
+                }
+            }
+            finally
+            {
+                batch.Begin(SpriteSortMode.FrontToBack, BlendState.AlphaBlend, SamplerState.PointClamp);
+            }
+        }
+
+        /// <summary>指定された描画位置の仮想水槽だけを、通常の水槽の内部描画処理で描画します。</summary>
+        private static void DrawTanks(State state, SpriteBatch batch, FishAreaDrawLayer layer)
+        {
             for (int i = state.Tanks.Count - 1; i >= 0; i--)
             {
-                try { state.Tanks[i].Tank.DrawContents(e.SpriteBatch); }
+                var current = state.Tanks[i];
+                if (current.Tank.DrawLayer != layer)
+                    continue;
+
+                try { current.Tank.DrawContents(batch); }
                 catch (Exception ex)
                 {
-                    monitor.Log($"CustomFishAreas draw failed: {ex.Message}", LogLevel.Warn);
+                    monitor.Log($"CustomFishAreas '{current.Key}' draw failed: {ex.Message}", LogLevel.Warn);
                     state.Tanks.RemoveAt(i);
                 }
             }

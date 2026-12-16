@@ -99,7 +99,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Custom Furniture                           TV・水槽、外観・テクスチャ切り替え、プレビュー、メニューラベルなど。
 
-  Custom Fish Areas                          `TsCore/CustomFishAreas` により、通常・一時イベントマップに家具を置かずに魚や装飾品を描画します。
+  Custom Fish Areas                          `TsCore/CustomFishAreas` により、通常・一時イベントマップに家具を置かずに魚や装飾品を描画します。v2.1.7では描画順も指定できます。
 
   Migration System                           既存セーブのID移行（水槽の内容物引き継ぎにも対応）。
 
@@ -375,3 +375,7 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - `TsCoreEventZoom`（イベント中の一時的なズーム倍率変更）、`TsCoreMoveActors`（複数イベントアクターの相対移動）を追加。
 - [Custom Fish Areas](ModderGuide_CustomFishAreas.md)（`TsCore/CustomFishAreas`）を追加。通常・一時イベントマップ、タイル単位の描画・侵入禁止領域、個別アイテムの生成条件、底生生物・装飾品の分散、魚の影の描画モードと描画範囲に対応。
 - [Custom Furniture](ModderGuide_CustomFurniture.md)：PreciseFurniture使用時の家具Action・Interaction判定の修正、Weapons on Displayとの家具Action・Table/ItemOffset互換性改善。
+
+## v2.1.7 の追加・変更点
+
+- [Custom Fish Areas](ModderGuide_CustomFishAreas.md#drawlayer)：`DrawLayer` を追加。領域ごとにキャラクターやイベントアクターの背面・前面への描画を指定できます。未指定時は従来の描画順を維持します。

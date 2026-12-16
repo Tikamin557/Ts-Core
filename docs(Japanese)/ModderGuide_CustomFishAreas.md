@@ -1,4 +1,4 @@
-# Custom Fish Areas（v2.1.6）
+# Custom Fish Areas（v2.1.6以降）
 
 ← [Modder Guideに戻る](ModderGuide.md)
 
@@ -57,6 +57,7 @@ Content Patcherの `EditData` で定義を登録します。各定義のキー�
 | `LocationName` | 文字列（必須） | Locationの内部名または一意名。一時イベントマップの場合は後述の指定方法を参照してください。 |
 | `FishArea` | 長方形（必須） | マップの絶対タイル座標による描画範囲。Width・Heightは正の値が必要です。 |
 | `ExcludedAreas` | 長方形のリスト、`[]` | 魚・泡・影・装飾品の侵入禁止領域。 |
+| `DrawLayer` | 文字列、`Default` | キャラクター・イベントアクターに対する描画順（v2.1.7以降）。後述の説明を参照してください。 |
 | `SpreadFloorDecorations` | 真偽値、`false` | 装飾品を下端付近だけでなく、配置可能な範囲の縦方向に分散します。 |
 | `SpreadBottomFish` | 真偽値、`false` | 底生生物ごとの海底基準位置を縦方向に分散します。 |
 | `FishShadowMode` | 文字列、`Bottom` | 泳ぐ魚の影の描画方法。後述の説明を参照してください。 |
@@ -75,6 +76,48 @@ Content Patcherの `EditData` で定義を登録します。各定義のキー�
 - Width/Heightはタイル数です。上の例はX=2～21、Y=2～13（両端を含む、20×12タイル）を対象とします。1タイルはゲーム内64ピクセルです。
 - Custom Furnitureの実際の水槽の `FishArea` と異なり、テクスチャ上のピクセル座標ではありません。
 - 同じLocationに複数の定義を作成でき、領域を重ねることもできます。それぞれの魚や装飾品・侵入禁止領域・影の設定は独立します。例えば泳ぐ魚と海底の生物を別の領域で管理できます。
+
+<a id="drawlayer"></a>
+
+### DrawLayer（描画順、v2.1.7）
+
+領域ごとの定義に `DrawLayer` を指定することで、キャラクターや一時イベントアクターに対する描画順を変更できます。
+
+| 設定値 | 動作 |
+|--------|------|
+| `Default` | デフォルト。v2.1.6と同じ通常の深度ソートによる描画順を維持します。 |
+| `BehindCharacters` | 通常のワールド描画（World_Sorted）の内容より先に領域全体を描画し、キャラクターやイベントアクターの背面に配置します。 |
+| `InFrontOfCharacters` | キャラクター・イベントアクター・通常のFrontレイヤーを含むWorld_Sortedの内容より後に領域全体を描画します。 |
+
+未指定時は従来の動作を維持します。設定値の大文字・小文字は区別しません。不明な値は警告を出力し、`Default` として扱います。
+
+泳ぐ魚・底生生物・装飾品・泡・影を含む定義全体に適用され、領域内の深度ソートは維持されます。実際の水槽家具には影響せず、TMXに新しいレイヤーを追加する機能でもありません。すべての設定で `TsCoreAlwaysFront` およびバニラの `AlwaysFront` より前に描画します。
+
+例えば、一時イベントマップで海底の装飾品と泳ぐ魚を別々の定義にします。
+
+```json
+{
+  "Action": "EditData",
+  "Target": "TsCore/CustomFishAreas",
+  "Entries": {
+    "{{ModId}}_Seabed": {
+      "LocationName": "Custom_YourMod_UnderwaterEvent",
+      "FishArea": { "X": 2, "Y": 2, "Width": 20, "Height": 12 },
+      "DrawLayer": "BehindCharacters",
+      "SpreadFloorDecorations": true,
+      "Items": [ { "ItemId": "(O)393", "Count": 4 } ]
+    },
+    "{{ModId}}_SwimmingFish": {
+      "LocationName": "Custom_YourMod_UnderwaterEvent",
+      "FishArea": { "X": 2, "Y": 2, "Width": 20, "Height": 12 },
+      "DrawLayer": "InFrontOfCharacters",
+      "Items": [ { "ItemId": "(O)129", "Count": 5 } ]
+    }
+  }
+}
+```
+
+潜水艦などのイベントアクターを海底の装飾品より前に、泳ぐ魚を潜水艦より前に描画できます。`DrawLayer` を使用する場合は T's Core **2.1.7以降** を必須にしてください。
 
 ### ExcludedAreas（侵入禁止領域）
 
@@ -135,7 +178,7 @@ Location移動時、一時マップ切り替え時、Content Patcherによるア
 
 ## 描画順・マップ制作
 
-通常のワールド描画（World_Sorted）で、バニラのAlwaysFrontより前に描画します。前景のタイルで魚を隠したい場合は適切なマップレイヤーを使用し、魚を描画させたくない障害物は侵入禁止領域を設定してください。背景や海底・水面のタイルはMod側で用意してください。
+デフォルトでは通常のワールド描画（World_Sorted）で描画します。v2.1.7以降は `DrawLayer` により領域全体をキャラクターの背面・前面に描画できます。すべての設定で `TsCoreAlwaysFront` およびバニラの `AlwaysFront` より前に描画します。前景のタイルで魚を隠したい場合は適切なマップレイヤーを使用し、魚を描画させたくない障害物は侵入禁止領域を設定してください。背景や海底・水面のタイルはMod側で用意してください。
 
 表示されない場合はSMAPIログの `CustomFishAreas` の警告、Location名、座標、幅・高さ、アイテムIDを確認してください。開発時の再読み込みについては [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md) を参照してください。
 

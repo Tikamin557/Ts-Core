@@ -25,8 +25,10 @@ namespace Ts_Core.Services.TerrainFeaturesRelated
         private const string RandomPlacementKey = "Tikamin557.TsCore/FlooringRandomPlacement";
         private const string AnimationOffsetKey = "Tikamin557.TsCore/FlooringAnimationOffset";
         private const string SilentFootstepCue = "Tikamin557.TsCore_SilentFootstep";
+        private static ISoundBank? attemptedSoundBank;
         private static ISoundBank? registeredSoundBank;
         private static SoundEffect? silentFootstepEffect;
+        private static ICue? dummyFootstepCue;
         private static readonly Dictionary<string, int> SelectedVariants = new(StringComparer.OrdinalIgnoreCase);
         private static readonly System.Reflection.MethodInfo RadialDebrisMethod = AccessTools.Method(typeof(Game1), nameof(Game1.createRadialDebris),
             new[] { typeof(GameLocation), typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(int), typeof(bool), typeof(Color?) });
@@ -65,7 +67,7 @@ namespace Ts_Core.Services.TerrainFeaturesRelated
             helper.Events.Input.ButtonPressed += OnButtonPressed;
             helper.Events.Display.RenderedWorld += OnRenderedWorld;
             helper.Events.Display.RenderedHud += OnRenderedHud;
-            helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+            InitializeSilentFootstep(harmony);
             helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
             {
                 SelectedVariants.Clear();
@@ -99,27 +101,95 @@ namespace Ts_Core.Services.TerrainFeaturesRelated
         }
 
         /// <summary>
+        /// PC版では従来どおり無音キューを登録します。
+        /// Android版など登録用APIがない環境では、ゲーム標準のDummyCueを使って無音化します。
+        /// </summary>
+        private static void InitializeSilentFootstep(Harmony harmony)
+        {
+            if (AccessTools.Method(typeof(SoundBankWrapper), "Exists", new[] { typeof(string) }) != null)
+            {
+                helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+                return;
+            }
+
+            try
+            {
+                // 両版の足音再生はGetCueを経由するため、専用IDに限り無音のDummyCueを返します。
+                var getCue = AccessTools.Method(typeof(SoundBankWrapper), nameof(SoundBankWrapper.GetCue),
+                    new[] { typeof(string) });
+                if (getCue == null || getCue.ReturnType != typeof(ICue))
+                    throw new MissingMethodException(typeof(SoundBankWrapper).FullName, nameof(SoundBankWrapper.GetCue));
+
+                var dummyCue = new DummyCue();
+                harmony.Patch(getCue,
+                    prefix: new HarmonyMethod(typeof(CustomFlooringService), nameof(BeforeGetSilentFootstepCue)));
+                dummyFootstepCue = dummyCue;
+                monitor.Log("Silent flooring footsteps are supported through the game's dummy audio cue.", LogLevel.Debug);
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"Failed to initialize silent flooring footsteps: {ex.GetBaseException().Message}", LogLevel.Warn);
+            }
+        }
+
+        /// <summary>
+        /// 専用の無音IDだけを実際のSoundBank検索から除外します。
+        /// DummyCueはPlayやSetVariableを実行しても音を鳴らさず、歩数や他の効果音の処理は維持されます。
+        /// </summary>
+        private static bool BeforeGetSilentFootstepCue(string __0, ref ICue __result)
+        {
+            if (__0 != SilentFootstepCue || dummyFootstepCue == null)
+                return true;
+
+            __result = dummyFootstepCue;
+            return false;
+        }
+
+        /// <summary>
         /// 無音指定の足音用に、実際に再生可能な無音キューを登録します。
         /// ゲームのSoundBankが初期化・再生成された場合にも登録を試みます。
         /// </summary>
         private static void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
-            if (Game1.soundBank is not SoundBankWrapper bank || ReferenceEquals(registeredSoundBank, bank))
+            if (Game1.soundBank is not SoundBankWrapper bank || ReferenceEquals(attemptedSoundBank, bank))
                 return;
+
+            // 非対応環境や登録失敗時に、毎フレーム同じ処理を繰り返さないようにします。
+            attemptedSoundBank = bank;
+            registeredSoundBank = null;
 
             try
             {
-                if (!bank.Exists(SilentFootstepCue))
+                // Android版にはこれらのAPIが存在しない場合があるため、直接参照せず実行時に確認します。
+                var bankType = bank.GetType();
+                var exists = bankType.GetMethod("Exists", new[] { typeof(string) });
+                var cueType = typeof(SoundEffect).Assembly.GetType("Microsoft.Xna.Framework.Audio.CueDefinition");
+                var addCue = cueType == null ? null : bankType.GetMethod("AddCue", new[] { cueType });
+                var cueConstructor = cueType?.GetConstructor(new[]
+                {
+                    typeof(string), typeof(SoundEffect), typeof(int), typeof(bool), typeof(bool)
+                });
+                if (exists == null || exists.ReturnType != typeof(bool) || addCue == null || cueConstructor == null)
+                {
+                    monitor.Log("Silent flooring footsteps are not supported by this sound bank. Using the default footstep sound instead.", LogLevel.Debug);
+                    return;
+                }
+
+                if (exists.Invoke(bank, new object[] { SilentFootstepCue }) is not true)
                 {
                     // 16bit PCM / 22050Hz / モノラル、約0.1秒の無音。
                     silentFootstepEffect ??= new SoundEffect(new byte[4410], 22050, AudioChannels.Mono);
-                    bank.AddCue(new CueDefinition(SilentFootstepCue, silentFootstepEffect, 1, false, false));
+                    var cue = cueConstructor.Invoke(new object[] { SilentFootstepCue, silentFootstepEffect, 1, false, false });
+                    addCue.Invoke(bank, new[] { cue });
                 }
-                registeredSoundBank = bank;
+
+                // 実際に登録済みであることを確認できた場合のみ、無音キューを使用します。
+                if (exists.Invoke(bank, new object[] { SilentFootstepCue }) is true)
+                    registeredSoundBank = bank;
             }
             catch (Exception ex)
             {
-                monitor.Log($"Failed to register silent flooring footstep cue: {ex.Message}", LogLevel.Warn);
+                monitor.Log($"Failed to register silent flooring footstep cue: {ex.GetBaseException().Message}", LogLevel.Warn);
             }
         }
 
@@ -1195,7 +1265,10 @@ namespace Ts_Core.Services.TerrainFeaturesRelated
                 if (randomTexture.Selected?.HasFootstepSound == true)
                     sound = randomTexture.Selected.FootstepSound;
             }
-            __result = sound ?? SilentFootstepCue;
+            // 登録済みの無音キュー、またはDummyCueへの差し替えが有効な場合のみ専用IDを返します。
+            bool canSilence = (registeredSoundBank != null && ReferenceEquals(registeredSoundBank, Game1.soundBank))
+                || (dummyFootstepCue != null && (Game1.soundBank is SoundBankWrapper || Game1.soundBank is DummySoundBank));
+            __result = sound ?? (canSilence ? SilentFootstepCue : __result);
         }
 
         /// <summary>Flooringアイテムの設置音だけを差し替えます。</summary>
