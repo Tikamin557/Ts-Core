@@ -19,6 +19,10 @@ T's CoreのGMCMで **ショートカットパネルの表示位置** を **自�
 
 ショートカットパネルの **Mod機能** からT's Coreの**地形要素管理**メニューを開けます。GMCMで設定できるキー（初期値 `L`）からも同じメニューを開けます。詳しくは[Terrain Featuresガイド](ModderGuide_TerrainFeatures.md)を参照してください。
 
+## コンソールコマンドのショートカット（v2.1.8）
+
+空きスロット → **Mod機能** → **T's Core / コンソールコマンド** を選択し、引数を含むSMAPIコマンド1行（例：`tsRLD "Your.ContentPack.ID"`）を入力して登録します。以後そのスロットを使用すると通常のSMAPI入力キューへコマンドを送信します。引用符や引数の大文字・小文字は維持されます。空行・複数行は登録できず、実行するコマンドはSMAPIに登録済みである必要があります。SMAPIの非公開実装を使用するため、キューまたは入力UI非対応の環境では利用できません。
+
 ## C# Mod作者向け
 
 公開 `ITsCoreApi` のショートカット登録APIを使うと、独自機能をパネルへ登録できます。登録仕様はAPIインターフェイスと既存のModder Guideを参照してください。
@@ -29,7 +33,7 @@ T's CoreのGMCMで **ショートカットパネルの表示位置** を **自�
 
 ## アイコンのカスタマイズ（v2.0.6）
 
-T's Coreの標準ショートカットアイコン22種類を個別のゲームアセットとして公開しています。UIリカラーModなどのContent Patcherコンテンツパックから `Load` または `EditImage` を使って変更できます。パッチがない場合はT's Coreの標準PNGが使用されます。
+T's Coreの標準ショートカットアイコン23種類を個別のゲームアセットとして公開しています。UIリカラーModなどのContent Patcherコンテンツパックから `Load` または `EditImage` を使って変更できます。パッチがない場合はT's Coreの標準PNGが使用されます。
 
 ### 公開アセット一覧
 
@@ -54,6 +58,7 @@ T's Coreの標準ショートカットアイコン22種類を個別のゲーム�
 | `Mods/Tikamin557.TsCore/ShortcutPanel/ScreenshotCurrentScreen` | スクリーンショット（現在の画面） | 16x16 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/ScreenshotFullMap` | スクリーンショット（マップ全体） | 16x16 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/SmapiConsole` | SMAPIコンソール | 48x48 |
+| `Mods/Tikamin557.TsCore/ShortcutPanel/SmapiConsoleCommand` | コンソールコマンド | 48x48 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TerrainFeatures` | 地形要素管理 | 48x48 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TimeSkip` | 時間スキップ | 32x32 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TimeSkipDuration` | 時間指定スキップ | 32x32 |

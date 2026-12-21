@@ -22,6 +22,7 @@ T's Core also includes optional convenience features for players, including a cu
 
 - Customizable Shortcut Panel with optional free positioning and CJB Cheats Menu warp shortcuts for quick access to frequently used functions, key inputs, and mod settings
   - Supports mouse controls on PC and touch-friendly controls on Android
+  - Register and execute SMAPI console commands directly from the panel
 - Android support, including Android-specific controls and an in-game SMAPI console
 - Terrain Features management menu (Reset, Clear, and Generate) with selectable targets and map scope
   - Content Pack GMCM operation buttons with multiple locations and targets, confirmation, and localized location names
@@ -29,6 +30,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Location tracking and location-related services
 - Warp Actions and reusable Warp Providers
   - Event-ending warp actions with screen and music transition handling
+  - Optional StopMusic during normal warp transitions
   - Tile property-based warp destinations using `TsCoreWarpPoint`
   - Instant touch-triggered warp actions with the `TsCoreInstantTouchWarp` map property
 - Post Renovation Patch system for applying map patches after FarmHouse renovations and other runtime map changes
@@ -37,10 +39,13 @@ T's Core also includes optional convenience features for players, including a cu
   - Greenhouse-compatible custom locations with configurable fruit tree floor types, including `All`
   - Secret Woods visual effects and music for custom maps
   - Mounted warps into indoor maps and customizable water surface colors
+  - Looping map music with rain option; indoor and tile-specific footsteps; player-following lights; tile-specific water colors; placement exceptions and debris sinking prevention
+  - Transfer Chests for scheduled deliveries to a farmhouse
   - Seasonal terrain visuals independent of greenhouse growing conditions
   - Fruit tree growth checks that can ignore debris, and per-map fruit tree ground textures
   - FarmHouse-style ambient lighting for custom locations
   - Out-of-bounds foreground masking using `TsCoreOutOfBoundsMask`
+- Location-specific tilesheet texture overrides (`TsCore/MapTilesheetOverrides`)
 - Building Services for adding custom settings and visual features to buildings, including HumanDoor touch entry, flooring-aware Draw Layers, building skin textures, and per-building animation timing
 - BigCraftable Extension for adding custom interactions, collision sizes, placement conditions, textures, animations, effects, lights, and other optional behavior to BigCraftables
 - Additional Tile Actions and Game State Queries for custom gameplay behavior and conditions
@@ -64,6 +69,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Custom Recipe Pages (`TsCore/CustomRecipePages`) for crafting/cooking recipes, including Better Crafting integration
 - Custom Object spawning and additional drops (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`), with weighted choices, limits, and seasonal weeds
   - Daily or one-time spawning of breakable Objects, forage, mine-style barrels/crates, storage chests and treasure chests, with configurable contents and decorative layer handling
+  - Configurable daily, weekly, seasonal or weekday resets, spawning on walkable water tiles, weighted treasure rewards, and unopened treasure chest lights
   - BigCraftable equipment and 2×2 resource clump spawning, with optional removal/explosion protection for equipment and chests
 - `TsCoreTimeChanged` trigger for actions on in-game time changes
 - Selective conversion of missing-location warnings to TRACE for intentionally retired Locations (`TsCore/IgnoreMissingLocationWarnings`)
@@ -103,6 +109,8 @@ The Modder Guide covers:
 - [Event Commands](docs/ModderGuide_EventCommands.md), including `tsCoreChangeMapTile`, event-ending warps, `TsCoreEventZoom`, and `TsCoreMoveActors`
 - Post Renovation Patch system
 - Map Properties
+- [Transfer Chests](docs/ModderGuide_TransferChests.md)
+- [Map Tilesheet Overrides](docs/ModderGuide_MapTilesheetOverrides.md)
 - Building Services and custom Building Providers
 - BigCraftable Extension
 - Custom Flooring
@@ -126,11 +134,13 @@ The Modder Guide covers:
 - Debug and reload commands
 
 T's Core provides custom Data Assets which allow Content Patcher packs to register Warp Providers, Building Providers, BigCraftable Extensions, Dialogues, Notification Themes, migration definitions, Post Renovation Patches, and Polyamory Sweet Rooms spouse room presets, as well as Mod Conflict Warnings, without writing C# code. Custom Object spawn/drop definitions and retired Location warning settings can also be registered through Content Patcher.
-Custom fish area definitions can be registered through `TsCore/CustomFishAreas`.
+Custom fish area definitions can be registered through `TsCore/CustomFishAreas`. Location-specific tilesheet overrides use `TsCore/MapTilesheetOverrides`.
 
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.1.8: [Transfer Chests](docs/ModderGuide_TransferChests.md), [Map Tilesheet Overrides](docs/ModderGuide_MapTilesheetOverrides.md), expanded [Map Properties](docs/ModderGuide_MapProperties.md), scheduled resets and weighted treasure rewards in [Custom Objects](docs/ModderGuide_CustomObjects.md), StopMusic in [Warp Services](docs/ModderGuide_WarpServices.md), console command shortcuts and the `tsRLD` reload alias.
 
 New in v2.1.7: [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md#drawlayer) adds `DrawLayer` to draw aquatic scenery behind or in front of characters and event actors.
 

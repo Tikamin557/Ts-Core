@@ -53,6 +53,15 @@ This guide explains the custom map properties currently supported by T's Core.
 - [TsCoreSecretWoodsMusic](#tscoresecretwoodsmusic)
 - [TsCoreAllowHorseWarp](#tscoreallowhorsewarp)
 - [TsCoreWaterColor](#tscorewatercolor)
+- [TsCoreUseTileFootstepSounds](#tscoreusetilefootstepsounds)
+- [TsCoreFixedFootstepType](#tscorefixedfootsteptype)
+- [TsCoreFootstepSound](#tscorefootstepsound)
+- [TsCorePlayerLight](#tscoreplayerlight)
+- [TsCoreLoopMusic](#tscoreloopmusic)
+- [TsCoreNoFurniture](#tscorenofurniture)
+- [TsCorePreventDebrisSinking](#tscorepreventdebrissinking)
+- [Transfer Chests](ModderGuide_TransferChests.md)
+- [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 - [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures)
 - [TsCoreTimedExit](#tscoretimedexit)
 - [TsCoreTimedExitMessage](#tscoretimedexitmessage)
@@ -831,7 +840,7 @@ TsCoreWaterColor = R G B Opacity
 | R / G / B | Integers from 0 to 255 |
 | Opacity | Multiplier from 0 to 1; use `.` as the decimal separator |
 
-Use a whitespace-separated string. Internally, the color is calculated as `new Color(r, g, b) * opacity`, multiplying both RGB and alpha. A multiplier of `0` hides only the wave effect. An omitted or invalid value leaves vanilla coloring unchanged; invalid values log a warning.
+Use a whitespace-separated string. Internally, the color is calculated as `new Color(r, g, b) * opacity`, multiplying both RGB and alpha. A multiplier of `0` hides only the wave effect. If no valid map or tile setting is present, vanilla coloring is unchanged; invalid values log a warning.
 
 The specified color is independent of season. The underlying water tiles, fishing rules, and wave animation are unchanged.
 
@@ -891,6 +900,82 @@ Set the vanilla `Water` tile property on the relevant Back-layer tiles. The vani
 | Faint black waves | `0 0 0 0.2` |
 
 The final appearance depends on the water texture, underlying tiles, and ambient lighting. Custom colors are starting points for visual adjustment.
+
+### Individual water tile colors (v2.1.8)
+
+The same four-value format can be used on individual `Buildings` or `Back` tiles (or their tilesheet properties). A valid Buildings setting takes priority over a valid Back setting, then the map property, then vanilla. Individual tile properties override tilesheet properties on that tile. For example, set `TsCoreWaterColor = 30 90 150 0.7` on the desired water tiles. There is no rectangle/width/height argument; set the properties on each desired tile or tilesheet tile.
+
+## TsCoreUseTileFootstepSounds
+
+Map property (v2.1.8, indoor maps only):
+
+```text
+TsCoreUseTileFootstepSounds = T
+```
+
+Accepts `T` or `true` (case-insensitive). Enables vanilla outdoor-style tile Type footstep selection indoors, without changing the actual indoor/outdoor status or tile data.
+
+## TsCoreFixedFootstepType
+
+Map property (v2.1.8, indoor only):
+
+```text
+TsCoreFixedFootstepType = Stone
+```
+
+Allowed types: `Stone`, `Grass`, `Dirt`, `Wood`, `Snow`, `Indoor` (case-insensitive). A valid fixed type overrides the tile-Type mode and is independent of season. Invalid values fall back to the tile-Type mode or vanilla.
+
+## TsCoreFootstepSound
+
+Tile property (v2.1.8, indoor or outdoor):
+
+```text
+TsCoreFootstepSound = Example.Mod_WaterStep
+```
+
+Use the name of an existing registered audio cue (for a custom cue, register it first, e.g. through `Data/AudioChanges`). Buildings is checked before Back; individual tile settings take priority over tilesheet settings. A valid custom cue takes precedence over a fixed indoor type and vanilla/Type-based sounds. If no valid custom cue is available, normal selection continues. This changes audio only, not Type, dust effects, or movement.
+
+## TsCorePlayerLight
+
+Map property (v2.1.8):
+
+```text
+TsCorePlayerLight = 4 2
+```
+
+Two space-separated numbers: radius (0–32, vanilla light radius units), brightness (0–10). Zero radius or brightness disables the light. Decimal values use a dot. A light follows players in the current map, using the game's normal light rendering. Equipment, ambient light settings and save data are not changed.
+
+## TsCoreLoopMusic
+
+Map property (v2.1.8):
+
+```text
+TsCoreLoopMusic = Example.Mod_CaveMusic
+```
+
+Use an existing music audio cue. After it ends, T's Core requests the same cue again. Optional syntax: `AudioCue [MusicIgnoredInRain]`, where the final value may be `true` or `false` (omitted = false). E.g. `TsCoreLoopMusic = Example.Mod_CaveMusic true` returns to standard music selection if it is raining at this location. Events, minigames, day-end and StopMusic warp transitions retain priority. Leaving the map releases the loop; invalid/unavailable cues fall back to normal music.
+
+## TsCoreNoFurniture
+
+Back tile property (v2.1.8):
+
+```text
+TsCoreNoFurniture = (O)286,(O)287,(O)288
+```
+
+Applies the normal NoFurniture restriction but exempts the listed comma-separated qualified item IDs. Unqualified IDs are interpreted as Object IDs (e.g. `286` = `(O)286`). Empty value permits no exceptions. Other placement conditions still apply; a listed item is not guaranteed to be placeable.
+
+## TsCorePreventDebrisSinking
+
+Back tile property (v2.1.8):
+
+```text
+TsCorePreventDebrisSinking = T
+```
+
+Accepts `T` or `true`. Prevents debris from starting to sink only on walkable water tiles. Non-water or impassable water tiles use vanilla behavior. It does not change water, fishing, pickup or footstep behavior. Can be used independently of `AllowWaterTiles`.
+
+See also [Transfer Chests](ModderGuide_TransferChests.md) for map-placed delivery chests and [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md) for location-specific textures.
 
 ## TsCoreSeasonalTerrainFeatures
 

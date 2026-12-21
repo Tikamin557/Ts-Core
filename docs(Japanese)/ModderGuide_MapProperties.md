@@ -60,6 +60,15 @@ Propertyについて説明します。
 -   [TsCoreSecretWoodsMusic](#tscoresecretwoodsmusic)
 -   [TsCoreAllowHorseWarp](#tscoreallowhorsewarp)
 -   [TsCoreWaterColor](#tscorewatercolor)
+-   [TsCoreUseTileFootstepSounds](#tscoreusetilefootstepsounds)
+-   [TsCoreFixedFootstepType](#tscorefixedfootsteptype)
+-   [TsCoreFootstepSound](#tscorefootstepsound)
+-   [TsCorePlayerLight](#tscoreplayerlight)
+-   [TsCoreLoopMusic](#tscoreloopmusic)
+-   [TsCoreNoFurniture](#tscorenofurniture)
+-   [TsCorePreventDebrisSinking](#tscorepreventdebrissinking)
+-   [Transfer Chests](ModderGuide_TransferChests.md)
+-   [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 -   [TsCoreSeasonalTerrainFeatures](#tscoreseasonalterrainfeatures)
 -   [TsCoreTimedExit](#tscoretimedexit)
 -   [TsCoreTimedExitMessage](#tscoretimedexitmessage)
@@ -880,7 +889,7 @@ TsCoreWaterColor = R G B Opacity
 | R / G / B | 0～255の整数 |
 | Opacity | 0～1の倍率。小数点は `.` を使用 |
 
-空白区切りのStringで指定します。内部では `new Color(r, g, b) * opacity` を使用し、RGBとアルファ値に倍率を適用します。`0` は波のみを完全に透明化します。未設定・不正な値の場合はバニラの描画色を維持し、不正な値では警告が出力されます。
+空白区切りのStringで指定します。内部では `new Color(r, g, b) * opacity` を使用し、RGBとアルファ値に倍率を適用します。`0` は波のみを完全に透明化します。マップ・タイルともに未設定・不正な値の場合はバニラの描画色を維持し、不正な値では警告が出力されます。
 
 季節で色が変化することはなく、水面の描画処理だけを変更します。水タイル自体、釣り判定、波のアニメーションは変更しません。
 
@@ -940,6 +949,82 @@ Back Layerの対象Tileにバニラの `Water` Tile Propertyも設定してく�
 | 薄い黒 | `0 0 0 0.2` |
 
 色の見え方は水面テクスチャ、背景Tile、環境光などに依存します。カスタムカラーは調整用の参考値です。
+
+### タイル単位の水面色（v2.1.8）
+
+同じ4項目の書式を `Buildings` または `Back` のタイル個別プロパティ・タイルシート側のプロパティにも使用できます。有効なBuildings指定、Back指定、マッププロパティ、バニラの順に優先されます。各タイルでは個別プロパティがタイルシート側より優先されます。例：対象の水タイルに `TsCoreWaterColor = 30 90 150 0.7` を指定します。矩形の幅・高さは指定せず、対象の各タイルまたはタイルシートのタイルに設定してください。
+
+## TsCoreUseTileFootstepSounds
+
+マッププロパティ（v2.1.8、屋内のみ）：
+
+```text
+TsCoreUseTileFootstepSounds = T
+```
+
+`T` または `true`（大文字・小文字を区別しません）。屋内でもバニラの屋外と同様にタイルのTypeに応じた足音を使用します。実際の屋内外判定やタイルデータは変更しません。
+
+## TsCoreFixedFootstepType
+
+マッププロパティ（v2.1.8、屋内のみ）：
+
+```text
+TsCoreFixedFootstepType = Stone
+```
+
+指定可能なタイプ：`Stone`、`Grass`、`Dirt`、`Wood`、`Snow`、`Indoor`（大文字・小文字不問）。有効な固定タイプはType依存の足音より優先され、季節で変化しません。不正な値ではTypeによる設定またはバニラへ戻ります。
+
+## TsCoreFootstepSound
+
+タイルプロパティ（v2.1.8、屋内外）：
+
+```text
+TsCoreFootstepSound = Example.Mod_WaterStep
+```
+
+登録済みAudioCue名を指定します（独自SEは `Data/AudioChanges` などで事前に登録）。Buildings、Backの順で検索し、タイル個別プロパティがタイルシート側より優先されます。有効な独自Cueは固定タイプや通常の足音より優先され、利用できない場合は通常の足音選択へ戻ります。音声のみを変更し、Type、砂煙、移動処理は変更しません。
+
+## TsCorePlayerLight
+
+マッププロパティ（v2.1.8）：
+
+```text
+TsCorePlayerLight = 4 2
+```
+
+空白区切りで半径（0～32、バニラの光源半径の単位）と明るさ（0～10）を指定します。どちらか0なら無効です。小数点は `.` を使用します。現在のマップ内のプレイヤーを追従し、バニラの照明描画を使用します。装備・環境光設定・セーブデータは変更しません。
+
+## TsCoreLoopMusic
+
+マッププロパティ（v2.1.8）：
+
+```text
+TsCoreLoopMusic = Example.Mod_CaveMusic
+```
+
+登録済みBGMのAudioCueを指定し、曲が終了するたびに同じ曲を再要求します。書式は `AudioCue [MusicIgnoredInRain]` で、末尾に `true` または `false` を指定できます（省略時false）。例：`TsCoreLoopMusic = Example.Mod_CaveMusic true` では現在地が雨天時に通常のBGM制御へ戻ります。イベント、ミニゲーム、日終了、StopMusic付きWarpを優先し、マップを離れるとループ要求を解除します。無効・未登録のCueは通常のBGM制御に戻ります。
+
+## TsCoreNoFurniture
+
+Backのタイルプロパティ（v2.1.8）：
+
+```text
+TsCoreNoFurniture = (O)286,(O)287,(O)288
+```
+
+通常のNoFurniture制限を適用し、カンマ区切りで指定した完全修飾IDだけを例外とします。修飾なしのIDは通常Objectとして扱います（例：`286` = `(O)286`）。空の値は例外なし。他の設置条件は維持されるため、例外アイテムの設置が必ず成功するわけではありません。
+
+## TsCorePreventDebrisSinking
+
+Backのタイルプロパティ（v2.1.8）：
+
+```text
+TsCorePreventDebrisSinking = T
+```
+
+`T` または `true` を指定します。歩行可能な水タイルでのみDebrisの水没開始を防止し、水以外・歩行不可の水はバニラ判定になります。水の描画、釣り、回収、足音は変更しません。`AllowWaterTiles` とは独立して使用できます。
+
+マップに転送箱を設置するには [Transfer Chests](ModderGuide_TransferChests.md)、Location単位の画像差し替えは [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md) も参照してください。
 
 ## TsCoreSeasonalTerrainFeatures
 

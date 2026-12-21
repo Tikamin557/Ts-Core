@@ -19,6 +19,10 @@ This integration depends on CJB Cheats Menu's internal warp implementation rathe
 
 Under **Mod Features**, the Shortcut Panel can open T's Core's **Terrain Features** management menu. The same menu can be opened with the configurable key (default `L`). See the [Terrain Features Guide](ModderGuide_TerrainFeatures.md).
 
+## Console Command shortcut (v2.1.8)
+
+Select an empty slot → **Mod Features** → **T's Core / Console Command**. Enter one SMAPI console command with any arguments (e.g. `tsRLD "Your.ContentPack.ID"`), then press **Register**. The saved slot submits the command to SMAPI's normal input queue when used. Quotes and argument case are preserved. Only one non-empty line per slot is supported; the command must be installed/registered in SMAPI to execute. The shortcut uses private SMAPI internals and may be unavailable if the command queue or the input UI is unsupported.
+
 ## For C# mod authors
 
 C# mods can register custom actions for the Shortcut Panel using T's Core's public `ITsCoreApi` shortcut registration API. See the API interface and existing Modder Guide for the registration contract.
@@ -29,7 +33,7 @@ The Shortcut Panel is **disabled by default on new installations**. Players can 
 
 ## Icon customization (v2.0.6)
 
-T's Core exposes 22 built-in shortcut icons as individual game assets. UI recolors and other Content Patcher content packs can customize them using `Load` or `EditImage`. If no patch is applied, T's Core uses its default PNGs.
+T's Core exposes 23 built-in shortcut icons as individual game assets. UI recolors and other Content Patcher content packs can customize them using `Load` or `EditImage`. If no patch is applied, T's Core uses its default PNGs.
 
 ### Available assets
 
@@ -54,6 +58,7 @@ T's Core exposes 22 built-in shortcut icons as individual game assets. UI recolo
 | `Mods/Tikamin557.TsCore/ShortcutPanel/ScreenshotCurrentScreen` | Screenshot (current screen) | 16x16 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/ScreenshotFullMap` | Screenshot (full map) | 16x16 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/SmapiConsole` | SMAPI console | 48x48 |
+| `Mods/Tikamin557.TsCore/ShortcutPanel/SmapiConsoleCommand` | Console Command | 48x48 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TerrainFeatures` | Terrain Features management | 48x48 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TimeSkip` | Time skip | 32x32 |
 | `Mods/Tikamin557.TsCore/ShortcutPanel/TimeSkipDuration` | Time skip (duration) | 32x32 |

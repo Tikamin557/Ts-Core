@@ -172,6 +172,15 @@
   "config.ShortcutPanelDiagnostic.description": "ショートカットパネルの表示位置に問題がある場合、このボタンを押してからSMAPIログを共有してください。画面情報、現在の設定、位置計算に使用した数値などをログへ出力します。",
   "config.ShortcutPanelDiagnostic.button": "位置診断ログを出力",
   "shortcutPanel.OpenSmapiConsole": "T's Core / SMAPIコンソールを表示",
+  "shortcutPanel.ConsoleCommand": "T's Core / コンソールコマンド",
+  "shortcutPanel.ConsoleCommand.title": "コンソールコマンド",
+  "shortcutPanel.ConsoleCommand.example": "例: tsRLD \"Your.ContentPack.ID\"",
+  "shortcutPanel.ConsoleCommand.hint": "ショートカットで実行するコマンドを登録します。",
+  "shortcutPanel.ConsoleCommand.register": "登録",
+  "shortcutPanel.ConsoleCommand.invalid": "コンソールコマンドを1行入力してください。",
+  "shortcutPanel.ConsoleCommand.saveError": "登録を保存できませんでした。SMAPIログを確認してください。",
+  "shortcutPanel.ConsoleCommand.unavailable": "このバージョンのSMAPIではコマンド実行機能を使用できません。",
+  "shortcutPanel.ConsoleCommand.executeError": "SMAPIへコマンドを送信できませんでした。",
   "shortcutPanel.SmapiConsole.title": "SMAPIコンソール",
   "shortcutPanel.SmapiConsole.readError": "現在のSMAPIログを読み込めませんでした。",
   "shortcutPanel.SmapiConsole.statusError": "ログ読み込みエラー",
@@ -214,5 +223,11 @@
   "modConflict.logMessage": "以下のMODが同時にインストールされています",
   "customFlooring.identification.active": "T's Core カスタム床材 識別表示中",
   "customRecipePages.showVanilla": "バニラのページを表示",
-  "customRecipePages.showTsCore": "T's Coreのカスタムページを表示"
+  "customRecipePages.showTsCore": "T's Coreのカスタムページを表示",
+  "transferChest.delivered": "荷物が自宅に届きました！",
+  "transferChest.lostAndFound": "荷物の一部または全部が落とし物BOXに届けられました。",
+  "transferChest.menu.source": "転送箱（自宅へアイテムを転送します）",
+  "transferChest.menu.nextDay": "転送箱（翌日に自宅へ転送されます）",
+  "transferChest.menu.days": "転送箱（{{days}}日後に自宅へ転送されます）",
+  "transferChest.menu.receiving": "転送受け取り箱（すべて取り出すと消滅します）"
 }

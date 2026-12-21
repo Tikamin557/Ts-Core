@@ -94,27 +94,35 @@ namespace Ts_Core.Debug
                 });
 
             // Content PatcherのContent Packの翻訳とパッチを再読み込み
+            Action<string, string[]> reloadTranslationsAndContentPack = (command, args) =>
+            {
+                if (args.Length == 0
+                    || string.IsNullOrWhiteSpace(args[0]))
+                {
+                    monitor.Log(
+                        $"Content Pack ID is required. Usage: {command} <ContentPackId>",
+                        LogLevel.Warn);
+
+                    return;
+                }
+
+                ContentPatcherReloadService.ReloadContentPack(
+                    args[0],
+                    helper,
+                    monitor,
+                    reloadTranslations: true);
+            };
+
             helper.ConsoleCommands.Add(
                 "tscore_i18n_cp_reload",
                 "Reload translations and a Content Patcher content pack. Usage: tscore_i18n_cp_reload <ContentPackId>",
-                (command, args) =>
-                {
-                    if (args.Length == 0
-                        || string.IsNullOrWhiteSpace(args[0]))
-                    {
-                        monitor.Log(
-                            "Content Pack ID is required. Usage: tscore_i18n_cp_reload <ContentPackId>",
-                            LogLevel.Warn);
+                reloadTranslationsAndContentPack);
 
-                        return;
-                    }
-
-                    ContentPatcherReloadService.ReloadContentPack(
-                        args[0],
-                        helper,
-                        monitor,
-                        reloadTranslations: true);
-                });
+            // 翻訳とパッチの再読み込み用短縮コマンド
+            helper.ConsoleCommands.Add(
+                "tsRLD",
+                "Alias for tscore_i18n_cp_reload. Usage: tsRLD <ContentPackId>",
+                reloadTranslationsAndContentPack);
 
             // 登録されているWarp Providerを表示
             helper.ConsoleCommands.Add(

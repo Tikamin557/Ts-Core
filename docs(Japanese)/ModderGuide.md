@@ -76,7 +76,11 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Event Commands                             一時的なタイル変更、イベント終了時のWarp、イベント中のズーム倍率変更、複数アクターの一括移動。
 
-  Map Properties                             Locationに追加の動作を設定するためのカスタムMap Propertyを追加します。
+  Map Properties                             Locationに追加の動作を設定するためのカスタムMap Propertyを追加します。v2.1.8ではBGM、足音、追従ライト、水面色、設置制限などを拡張。
+
+  Transfer Chests                            アイテムを指定日数後に農家へ配送します。
+
+  Map Tilesheet Overrides                    Location単位でタイルシート画像を差し替えます。
 
   Building Services                          Buildingにカスタム設定や表示機能を追加します。
 
@@ -87,7 +91,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Custom Recipe Pages                       `TsCore/CustomRecipePages` によるクラフト・料理の専用レシピページとBetter Crafting対応。
 
-  Custom Objects                             `TsCore/CustomObjectSpawns` による破壊可能Object・採取物・樽・木箱・収納箱・宝箱・BigCraftable設備・大型障害物の毎日または一度限りの生成と、`TsCore/CustomObjectDrops` による対応Objectの追加ドロップ。
+  Custom Objects                             `TsCore/CustomObjectSpawns` による破壊可能Object・採取物・樽・木箱・収納箱・宝箱・BigCraftable設備・大型障害物の毎日または一度限りの生成、リセット時期・水面生成・宝箱報酬の抽選と、`TsCore/CustomObjectDrops` による対応Objectの追加ドロップ。
 
   Ignore Missing Location Warnings           明示的に指定した廃止済みLocationの警告をTRACEへ変更します。
 
@@ -151,6 +155,7 @@ Query、Map Property、各種連携機能、カスタムData Assetを使用で�
 -   Custom Recipe Pages定義
 -   Custom Object生成・追加ドロップ定義（`TsCore/CustomObjectSpawns`、`TsCore/CustomObjectDrops`）
 -   Custom Fish Area定義（`TsCore/CustomFishAreas`）
+- タイルシート差し替え定義 (`TsCore/MapTilesheetOverrides`)
 -   廃止済みLocationの警告設定（`TsCore/IgnoreMissingLocationWarnings`）
 -   素材不要レシピのマーカー
 -   Dialogue
@@ -234,6 +239,8 @@ Token、GMCM設定、DynamicTokensの変更にも対応しています。
 
 v2.1.5から `tscore_i18n_cp_reload <ContentPackId>` を使用すると、翻訳ファイルも再読み込みできます。
 
+v2.1.8から短縮コマンド `tsRLD <ContentPackId>` も同じ動作をします。
+
 詳細については、**[Content Patcher Integration
 Guide](ModderGuide_ContentPatcherIntegration.md)** を参照してください。
 
@@ -263,6 +270,8 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 -   [Event Commands](ModderGuide_EventCommands.md)
 -   [Warp Services](ModderGuide_WarpServices.md)
 -   [Map Properties](ModderGuide_MapProperties.md)
+-   [Transfer Chests](ModderGuide_TransferChests.md)
+-   [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 -   [Building Services](ModderGuide_BuildingServices.md)
 -   [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
 -   [Custom Flooring](ModderGuide_CustomFlooring.md)
@@ -379,3 +388,15 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 ## v2.1.7 の追加・変更点
 
 - [Custom Fish Areas](ModderGuide_CustomFishAreas.md#drawlayer)：`DrawLayer` を追加。領域ごとにキャラクターやイベントアクターの背面・前面への描画を指定できます。未指定時は従来の描画順を維持します。
+
+## v2.1.8 の追加・変更点
+
+- [Transfer Chests](ModderGuide_TransferChests.md)：農家への配送、受取箱、落とし物BOXへの退避。
+- [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)：Location単位のタイルシート画像差し替え。
+- [Map Properties](ModderGuide_MapProperties.md)：雨天オプション付きループBGM、屋内・タイル単位の足音、プレイヤー追従ライト、タイル水面色、NoFurniture例外、水没防止。
+- [Custom Objects](ModderGuide_CustomObjects.md)：リセット時期、歩行可能な水タイルへの生成、宝箱報酬のウェイト抽選、未開封ライト。
+- [Warp Services](ModderGuide_WarpServices.md)：`StopMusic` オプション。
+- [Shortcut Panel](ModderGuide_ShortcutPanel.md)：コンソールコマンドのショートカットと専用アイコン。
+- [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload)：翻訳とパックの再読み込み用短縮コマンド `tsRLD`。
+
+これらの新機能を使用するContent PackではT's Coreの依存関係に `"MinimumVersion": "2.1.8"` を指定してください。

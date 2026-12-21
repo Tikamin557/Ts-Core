@@ -133,6 +133,14 @@ This command re-reads all languages in the specified Content Pack's `i18n` folde
 
 If translations cannot be read or SMAPI's internal API is unavailable, the command logs a warning and aborts the pack reload. This development command depends on private SMAPI implementation details, so compatibility with future SMAPI versions is not guaranteed. Restart the game for final testing.
 
+#### Short alias (v2.1.8)
+
+```text
+tsRLD YourName.MyContentPack
+```
+
+Equivalent to `tscore_i18n_cp_reload`, including translation reloading. The original command remains available. It can also be registered in the [Shortcut Panel](ModderGuide_ShortcutPanel.md#console-command-shortcut-v218).
+
 ## What Is Reloaded
 
 `tscore_cp_reload` performs more than a normal Content Patcher patch reload.
@@ -510,6 +518,7 @@ TsCore/CustomObjectSpawns
 TsCore/CustomObjectDrops
 TsCore/IgnoreMissingLocationWarnings
 TsCore/CustomFishAreas
+TsCore/MapTilesheetOverrides
 ```
 
 When developing a Content Patcher Content Pack which edits these assets, use:
@@ -531,6 +540,8 @@ For detailed information about each Data Asset, see its corresponding system gui
 `TsCore/IgnoreMissingLocationWarnings` (v2.1.2) changes warnings for explicitly registered retired Locations to TRACE. See [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings).
 
 `TsCore/CustomFishAreas` (v2.1.6) defines areas for fish and aquarium decorations on regular and temporary event maps. See [Custom Fish Areas](ModderGuide_CustomFishAreas.md).
+
+`TsCore/MapTilesheetOverrides` (v2.1.8) defines location-specific tilesheet image replacements. See the [dedicated guide](ModderGuide_MapTilesheetOverrides.md).
 
 Trigger Actions using `TsCoreTimeChanged` are registered through the normal `Data/TriggerActions` asset, not a separate T's Core Data Asset. See [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged).
 

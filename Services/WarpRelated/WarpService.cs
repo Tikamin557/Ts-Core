@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewValley;
+using Ts_Core.Services.EventRelated;
 
 namespace Ts_Core.Services.WarpRelated
 {
@@ -133,6 +134,34 @@ namespace Ts_Core.Services.WarpRelated
             int audioStartDelayMs = 0,
             GameLocation? sourceLocation = null)
         {
+            return Warp(
+                key,
+                effectMode,
+                facingDirection,
+                audioCue,
+                audioRepeatCount,
+                audioIntervalMs,
+                blackoutDurationMs,
+                audioStartDelayMs,
+                sourceLocation,
+                stopMusic: false);
+        }
+
+        /// <summary>
+        /// BGM停止オプションを指定してWarpします。
+        /// </summary>
+        internal static bool Warp(
+            string key,
+            WarpEffectMode effectMode,
+            int? facingDirection,
+            string? audioCue,
+            int audioRepeatCount,
+            int audioIntervalMs,
+            int? blackoutDurationMs,
+            int audioStartDelayMs,
+            GameLocation? sourceLocation,
+            bool stopMusic)
+        {
             //----------------------------------------
             // Warp先解決
             //----------------------------------------
@@ -158,7 +187,8 @@ namespace Ts_Core.Services.WarpRelated
                 audioRepeatCount,
                 audioIntervalMs,
                 blackoutDurationMs,
-                audioStartDelayMs);
+                audioStartDelayMs,
+                stopMusic);
 
             return true;
         }
@@ -177,6 +207,34 @@ namespace Ts_Core.Services.WarpRelated
             int? blackoutDurationMs = null,
             int audioStartDelayMs = 0)
         {
+            Warp(
+                location,
+                point,
+                effectMode,
+                facingDirection,
+                audioCue,
+                audioRepeatCount,
+                audioIntervalMs,
+                blackoutDurationMs,
+                audioStartDelayMs,
+                stopMusic: false);
+        }
+
+        /// <summary>
+        /// BGM停止オプションを指定してWarpします。
+        /// </summary>
+        internal static void Warp(
+            string location,
+            Point point,
+            WarpEffectMode effectMode,
+            int? facingDirection,
+            string? audioCue,
+            int audioRepeatCount,
+            int audioIntervalMs,
+            int? blackoutDurationMs,
+            int audioStartDelayMs,
+            bool stopMusic)
+        {
             WarpInternal(
                 location,
                 point,
@@ -186,7 +244,8 @@ namespace Ts_Core.Services.WarpRelated
                 audioRepeatCount,
                 audioIntervalMs,
                 blackoutDurationMs,
-                audioStartDelayMs);
+                audioStartDelayMs,
+                stopMusic);
         }
 
         //----------------------------------------
@@ -241,6 +300,32 @@ namespace Ts_Core.Services.WarpRelated
             int? blackoutDurationMs = null,
             int audioStartDelayMs = 0)
         {
+            return WarpToMap(
+                locationName,
+                effectMode,
+                facingDirection,
+                audioCue,
+                audioRepeatCount,
+                audioIntervalMs,
+                blackoutDurationMs,
+                audioStartDelayMs,
+                stopMusic: false);
+        }
+
+        /// <summary>
+        /// BGM停止オプションを指定してWarpします。
+        /// </summary>
+        internal static bool WarpToMap(
+            string locationName,
+            WarpEffectMode effectMode,
+            int? facingDirection,
+            string? audioCue,
+            int audioRepeatCount,
+            int audioIntervalMs,
+            int? blackoutDurationMs,
+            int audioStartDelayMs,
+            bool stopMusic)
+        {
             GameLocation? location =
                 Game1.getLocationFromName(locationName);
 
@@ -273,7 +358,8 @@ namespace Ts_Core.Services.WarpRelated
                 audioRepeatCount,
                 audioIntervalMs,
                 blackoutDurationMs,
-                audioStartDelayMs);
+                audioStartDelayMs,
+                stopMusic);
 
             return true;
         }
@@ -308,7 +394,8 @@ namespace Ts_Core.Services.WarpRelated
             int audioRepeatCount,
             int audioIntervalMs,
             int? blackoutDurationMs,
-            int audioStartDelayMs)
+            int audioStartDelayMs,
+            bool stopMusic)
         {
             Farmer player =
                 Game1.player;
@@ -362,6 +449,13 @@ namespace Ts_Core.Services.WarpRelated
             bool useVanillaFade =
                 effectMode == WarpEffectMode.None
                 && blackoutDuration <= 0;
+
+            // イベント終了Warpは既存のBGM制御をそのまま使用する。
+            // 通常Warpでは明示指定時のみ、演出や効果音の前にBGMを停止する。
+            EventWarpService.WarpMusicState? musicState =
+                stopMusic && !eventCover
+                    ? EventWarpService.BeginWarpMusic(blackoutDuration)
+                    : null;
 
             //----------------------------------------
             // プレイヤー操作停止
@@ -422,6 +516,34 @@ namespace Ts_Core.Services.WarpRelated
             }
 
             //----------------------------------------
+            // Warp要求とBGM制御の引き継ぎ
+            //----------------------------------------
+
+            void DispatchWarp(LocationRequest request)
+            {
+                if (eventCover)
+                    EventWarpService.PrepareDestinationMusic(request);
+
+                if (musicState != null)
+                    EventWarpService.PrepareWarpMusic(musicState, request);
+
+                try
+                {
+                    Game1.warpFarmer(
+                        request,
+                        point.X,
+                        point.Y,
+                        direction);
+                }
+                catch
+                {
+                    if (musicState != null)
+                        EventWarpService.ReleaseWarpMusic(musicState, restoreCurrentLocation: true);
+                    throw;
+                }
+            }
+
+            //----------------------------------------
             // バニラのフェードによる通常Warp
             //----------------------------------------
 
@@ -431,14 +553,7 @@ namespace Ts_Core.Services.WarpRelated
                 if (eventCover)
                     request.OnWarp += WarpBlackoutOverlayService.EndEventCover;
 
-                if (eventCover)
-                    Ts_Core.Services.EventRelated.EventWarpService.PrepareDestinationMusic(request);
-
-                Game1.warpFarmer(
-                    request,
-                    point.X,
-                    point.Y,
-                    direction);
+                DispatchWarp(request);
 
                 return;
             }
@@ -493,14 +608,7 @@ namespace Ts_Core.Services.WarpRelated
                 // Warp要求
                 //----------------------------------------
 
-                if (eventCover)
-                    Ts_Core.Services.EventRelated.EventWarpService.PrepareDestinationMusic(locationRequest);
-
-                Game1.warpFarmer(
-                    locationRequest,
-                    point.X,
-                    point.Y,
-                    direction);
+                DispatchWarp(locationRequest);
 
             }
 

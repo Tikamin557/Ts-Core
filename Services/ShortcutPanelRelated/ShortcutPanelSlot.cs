@@ -12,6 +12,12 @@ namespace Ts_Core.Services.ShortcutPanelRelated
 
         internal string? ShortcutId { get; private set; }
 
+        /// <summary>コンソールコマンドの登録内容です。</summary>
+        internal string? ConsoleCommand { get; private set; }
+
+        internal bool IsConsoleCommand => Type == ShortcutPanelSlotType.ModAction
+            && string.Equals(ShortcutId, ShortcutPanelConsoleCommandService.ShortcutId, StringComparison.OrdinalIgnoreCase);
+
         internal KeybindList? Keybind { get; private set; }
 
         /// <summary>
@@ -31,6 +37,13 @@ namespace Ts_Core.Services.ShortcutPanelRelated
             Clear();
             Type = ShortcutPanelSlotType.ModAction;
             ShortcutId = shortcutId;
+        }
+
+        /// <summary>コンソールコマンドを専用Mod機能として登録します。</summary>
+        internal void SetConsoleCommand(string command)
+        {
+            SetModAction(ShortcutPanelConsoleCommandService.ShortcutId);
+            ConsoleCommand = command;
         }
 
         /// <summary>
@@ -184,6 +197,7 @@ namespace Ts_Core.Services.ShortcutPanelRelated
         {
             Type = ShortcutPanelSlotType.None;
             ShortcutId = null;
+            ConsoleCommand = null;
             Keybind = null;
             GmcmModId = null;
         }

@@ -1,17 +1,20 @@
-# Custom Objects — Spawns and Drops (v2.1.5)
+# Custom Objects — Spawns and Drops (v2.1.8)
 
 ← [Modder Guide](ModderGuide.md) | [README](../README.md)
 
-T's Core introduced two Content Patcher Data Assets in v2.1.2 and expanded spawning in v2.1.4 and v2.1.5:
+T's Core introduced two Content Patcher Data Assets in v2.1.2 and expanded spawning in v2.1.4, v2.1.5 and v2.1.8:
 
 - `TsCore/CustomObjectSpawns`: daily or one-time spawning of breakable Objects, forage, barrels, crates, storage chests, treasure chests, BigCraftable equipment, and large resource clumps in configurable areas.
 - `TsCore/CustomObjectDrops`: additional item drops when supported Objects are destroyed.
 
 The systems are independent. Additional drops can also be configured for supported Objects which were not spawned by T's Core. No C# code is required. The original breakable Object spawning and additional drops require v2.1.2 or later. For the new v2.1.4 features described below, set `MinimumVersion: "2.1.4"` on the T's Core dependency in your Content Pack's manifest. Use `MinimumVersion: "2.1.5"` when using the v2.1.5 features.
 
+For v2.1.8 features, set `MinimumVersion: "2.1.8"` on the dependency.
+
 ## Contents
 
 - [CustomObjectSpawns](#customobjectspawns)
+    - [Scheduled resets](#scheduled-resets)
     - [Forage spawning](#forage-spawning)
     - [Breakable barrels and crates](#breakable-containers)
     - [Storage chests and treasure chests](#chests)
@@ -114,6 +117,7 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 | `Location` | Required | Internal name of the target Location, not the map asset path or translated display name. |
 | `MaxCount` | Unlimited | Maximum number of existing Objects whose IDs match any valid `Items` entry in this definition, across the entire Location (including outside the defined areas). |
 | `SpawnOnce` | `false` | Spawn only on the first day with at least one successful placement, tracked by Location and definition key (v2.1.4). |
+| `ResetTiming` | `None` | Reset schedule, overridable per Item (v2.1.8). |
 | `Areas` | Required | One or more area definitions, processed in list order. |
 
 ### Area properties (`Areas`)
@@ -122,8 +126,9 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 |---|---|---|
 | `StartX`, `StartY`, `EndX`, `EndY` | Entire Back layer | Inclusive rectangular tile coordinates. Specify all four or omit all four. Bounds are clipped to the map; reversed or empty areas are ignored. |
 | `AllowedTileTypes` | All | List of allowed `Type` values on the Back layer. `All` allows any Type; `None` allows a missing Type. Omitted or `null` means all Types; an empty list permits none. Type values are case-sensitive except `All`. |
+| `AllowWaterTiles` | `false` | Allow spawning on walkable water tiles (v2.1.8). |
 | `IgnoreFrontLayers` | None | Exact decorative layer names excluded from the spawn layer check (v2.1.4). |
-| `RemoveForageAtDayEnd` | `false` | Remove uncollected forage spawned that day at day end (v2.1.4). |
+| `RemoveForageAtDayEnd` | `false` | Legacy end-of-day forage cleanup, retained for compatibility. Prefer `ResetTiming: "Daily"` for new definitions. |
 | `ContainerDrops` | Normal drops | Independent drop entries for each generated barrel/crate (v2.1.4). |
 | `MaxCount` | Unlimited | Maximum combined count of matching Objects within this area. |
 | `SpawnAmounts` | Required | Weighted choices for how many new Objects to attempt to spawn each day. |
@@ -137,9 +142,11 @@ Add an `EditData` patch to `Changes` in `content.json` (or an included JSON file
 | `SpawnAmounts` | `Weight` | `1` | Relative selection weight. |
 | `Items` | `Item` | Exclusive with `ForageItemId` | Supported individual/group name from the [Object name list](#supported-object-names), or spawn-only barrel/crate/chest name below; v2.1.5 also accepts qualified BigCraftable IDs (`(BC)ID`) and large resource clump names. |
 | `Items` | `ForageItemId` | Exclusive with `Item` | Qualified Object ID to spawn as forage (v2.1.4). |
-| `Items` | `ChestContents` | Empty for storage chests | Initial chest contents; exactly one entry for TreasureChest (v2.1.4). |
+| `Items` | `ChestContents` | Empty for storage chests | Initial contents; treasure chests select one weighted reward starting in v2.1.8. |
 | `Items` | `PreventRemoval` | `false` | Protect generated BigCraftables and chests from tool removal and explosions (v2.1.5). |
 | `Items` | `CanBreakAfterOpen` | `false` | Allow a TreasureChest to be destroyed after its reward is claimed (v2.1.4). |
+| `Items` | `LightUntilOpened` | `0` | Light type number, active only until opened (v2.1.8). |
+| `Items` | `ResetTiming` | Inherit definition | Per-item reset schedule; None disables scheduled reset. |
 | `Items` | `Weight` | `1` | Relative selection weight for the name (not for each ID in the group). |
 | `Items` | `MaxCount` | Unlimited | Maximum combined existing count of all IDs belonging to this name within the area. |
 
@@ -151,7 +158,47 @@ Weights must be finite and non-negative; `0` excludes a choice from selection. T
 
 A tile must have a tile on `Back`. Additional `Back` layers with a numeric suffix (such as `Back2` or `Back-1`) are allowed, but other layers normally block spawning. `IgnoreFrontLayers` accepts exact, case-sensitive layer names. Named layers starting with `Front` or `AlwaysFront` are ignored for all spawn candidates; named numbered `Buildings` layers (e.g. `Buildings2`, `Buildings7`) are ignored only for forage candidates. The base `Buildings` layer cannot be ignored.
 
-The Back Type filter still applies. Water, impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. Regular trees and other TerrainFeatures are not supported for spawning. The large resource clumps listed below are supported starting in v2.1.5.
+The Back Type filter still applies. Water (unless `AllowWaterTiles: true`), impassable tiles, existing Objects, terrain features, resource clumps, occupied tiles and extended BigCraftable collision areas are excluded. A location which is not loaded as a game Location, or lacks a Back layer, is skipped. Regular trees and other TerrainFeatures are not supported for spawning. The large resource clumps listed below are supported starting in v2.1.5.
+
+<a id="scheduled-resets"></a>
+
+### Scheduled resets and water tiles (v2.1.8)
+
+Set `ResetTiming` on the definition (outside `Areas`) or override it on each entry in `Items`.
+
+| Value | Next reset |
+|---|---|
+| `None` | No scheduled reset (default). |
+| `Daily` | Next day. |
+| `Weekly` or `Monday` | Next Monday. |
+| `Tuesday` through `Sunday` | Next specified weekday. |
+| `Monthly` or `Seasonal` | First day of the next season. |
+
+Values are case-insensitive. If an item is spawned on the reset day, its next reset is in the following cycle. `SpawnOnce: true` takes priority and disables scheduled resets. The schedule is recorded on successful placement and persists in the save. Only tracked objects/clumps remaining at their original locations are removed before the scheduled day; existing unrelated objects and replacements are not removed. Removal is not a normal break action and creates no drops. New spawns then follow the usual daily weights, amounts and limits; a reset does not guarantee a new object.
+
+**Important:** Resetting a storage chest or equipment also removes its contents; use `ResetTiming: "None"` for items players may use for storage or processing. Changing a schedule does not retroactively reschedule already tracked spawns. The legacy `RemoveForageAtDayEnd` area option remains supported for forage; omit it when using the new system to avoid unintended cleanup.
+
+Example definition entry (inside the `Entries` of an EditData patch for `TsCore/CustomObjectSpawns`):
+
+```json
+"Example.Mod_CaveReset": {
+    "Location": "Custom_ExampleCave",
+    "ResetTiming": "Daily",
+    "Areas": [
+        {
+            "StartX": 5, "StartY": 5, "EndX": 10, "EndY": 10,
+            "AllowWaterTiles": true,
+            "SpawnAmounts": [{ "Amount": 3 }],
+            "Items": [
+                { "Item": "Stone", "Weight": 8 },
+                { "ForageItemId": "(O)16", "Weight": 2, "ResetTiming": "Weekly" }
+            ]
+        }
+    ]
+}
+```
+
+`AllowWaterTiles` belongs to the area, not individual Items. It only removes the water exclusion; all other collision, passability and layer checks remain. To prevent dropped items from sinking, separately set `TsCorePreventDebrisSinking: T` on the relevant Back tiles (see [Map Properties](ModderGuide_MapProperties.md#tscorepreventdebrissinking)).
 
 <a id="forage-spawning"></a>
 
@@ -166,6 +213,7 @@ Use `ForageItemId` instead of `Item` to spawn a pickable Object. Use a valid qua
     "Entries": {
         "Example.Mod_CaveForage": {
             "Location": "Custom_ExampleCave",
+            "ResetTiming": "Daily",
             "Areas": [
                 {
                     "StartX": 5,
@@ -179,7 +227,6 @@ Use `ForageItemId` instead of `Item` to spawn a pickable Object. Use a valid qua
                         "Front2",
                         "Buildings2"
                     ],
-                    "RemoveForageAtDayEnd": true,
                     "MaxCount": 1,
                     "SpawnAmounts": [
                         {
@@ -203,7 +250,7 @@ Use `ForageItemId` instead of `Item` to spawn a pickable Object. Use a valid qua
 }
 ```
 
-This creates up to one forage item in the area at a time, choosing between Wild Horseradish and Daffodil with equal weights. With `RemoveForageAtDayEnd: true`, only forage spawned by this area that day and still present at its original tile is removed when the day ends. A replacement Object placed after pickup is not removed. The next day can select a different item. With the option omitted or false, uncollected forage is not removed by this feature.
+This creates up to one forage item, choosing Wild Horseradish or Daffodil with equal weights. `ResetTiming: "Daily"` removes remaining scheduled spawns at day end so the next day can roll again. The legacy `RemoveForageAtDayEnd` option remains supported.
 
 <a id="breakable-containers"></a>
 
@@ -290,9 +337,27 @@ The following names are supported in `Items[].Item` for spawning only:
 
 `ChestContents` belongs to each chest Item entry. Each element specifies a valid fully qualified `ItemId` and a positive `Amount` (default 1). Normal storage chests can contain multiple entries or be empty; their contents must fit the vanilla chest capacity. Stacks are split at the item's maximum stack size. Storage chests retain normal storage and interaction behavior.
 
-A `TreasureChest` requires exactly one content entry whose amount fits one stack. Interacting with it grants its reward once, with the normal held-up-item behavior rather than opening storage or affecting mine progression. If the player's inventory cannot accept the reward, it remains in the chest. Opened chests remain visually open across save/reload and cannot accept items.
+Starting in v2.1.8, a `TreasureChest` can specify multiple reward candidates and selects exactly one at creation. Each eligible reward amount must fit one stack. Interacting with it grants its reward once, with the normal held-up-item behavior rather than opening storage or affecting mine progression. If the player's inventory cannot accept the reward, it remains in the chest. Opened chests remain visually open across save/reload and cannot accept items.
 
 By default a treasure chest cannot be destroyed. Set `CanBreakAfterOpen: true` to allow destruction by heavy-hitting tools or explosions only after claiming the reward; the chest itself does not drop as an item. The setting is synchronized for existing treasure chests when the asset changes, on load and at day start, as long as their original definition and area can still be matched. Keep the entry ID and area list order stable. If the definition is absent (e.g. a Content Patcher `When` condition is false), the saved setting is retained. Changing the definition does not refill an opened chest or replace its reward.
+
+#### Weighted rewards and unopened lights (v2.1.8)
+
+`ChestContents[].Weight` defaults to 1; finite non-negative weights are relative, and 0 excludes a candidate. At least one positive-weight candidate is required. One reward is selected when the chest is created, not when opened. `Amount` is the selected reward's stack size. Normal storage chests do not use these weights. `LightUntilOpened` uses the same numeric light type as the map's vanilla `Light` property; valid light types are 1, 2 and 4–10; omit it or use 0 for no light. The light disappears when the reward is taken and the setting is synchronized with matching existing chests, without refilling them.
+
+Example Item (90% gold ore, 10% diamond):
+
+```json
+{
+    "Item": "TreasureChest",
+    "CanBreakAfterOpen": true,
+    "LightUntilOpened": 1,
+    "ChestContents": [
+        { "ItemId": "(O)384", "Amount": 5, "Weight": 90 },
+        { "ItemId": "(O)72", "Amount": 1, "Weight": 10 }
+    ]
+}
+```
 
 ```json
 {

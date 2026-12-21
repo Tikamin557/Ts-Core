@@ -49,9 +49,9 @@ This is a temporary visual/map change **during an event**, not a persistent map 
 Use a T's Core Warp Action as the **final** event command, prefixed with `end`. This is useful for travel cutscenes that finish in a different location (including a different facing direction).
 
 ```text
-end <Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
-end <Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
-end <Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+end <Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
+end <Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
+end <Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 `<Action>` is one of `TsCoreWarp`, `TsCoreMagicWarp`, or `TsCoreMagicWarp_Simple`. The arguments are the same as for regular [Warp Actions](ModderGuide_WarpServices.md#warp-actions), including Warp Providers and `TsCoreWarpPoint` destinations. Optional arguments are positional: include all preceding optional arguments to specify a later one.
@@ -70,6 +70,8 @@ The last example assumes that the destination contains a tile with `TsCoreWarpPo
 - The screen stays covered during the transition to the destination, including the configured blackout duration. Source-map music is prevented from briefly restarting; music handling returns to normal at the destination.
 - If the event is skipped and proceeds through normal event completion, T's Core also checks the last command for the custom `end` action. Keep the action last; other vanilla skip/end behaviors are not replaced.
 - This is an extension of the vanilla `end` command, not a standalone mid-event warp command. It does not change the behavior of normal Tile Actions or Touch Actions.
+
+In v2.1.8 the `StopMusic` suffix is accepted, but is unnecessary: event-ending warps already use their own music suppression.
 
 <a id="tscore-event-zoom"></a>
 

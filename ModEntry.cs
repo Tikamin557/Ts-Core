@@ -26,17 +26,24 @@ using Ts_Core.Services.GameStateQueryRelated;
 using Ts_Core.Services.GenericModConfigMenuRelated;
 using Ts_Core.Services.Location;
 using Ts_Core.Services.LocationFixes;
+using Ts_Core.Services.MapRelated.MapTilesheetOverrides;
 using Ts_Core.Services.MapRelated.PostRenovation;
 using Ts_Core.Services.MapRelated.TimedExit;
 using Ts_Core.Services.MapRelated.TsCoreAllowHorseWarp;
 using Ts_Core.Services.MapRelated.TsCoreAlwaysFront;
 using Ts_Core.Services.MapRelated.TsCoreAmbientLight;
 using Ts_Core.Services.MapRelated.TsCoreDecoratableCellar;
+using Ts_Core.Services.MapRelated.TsCoreFootstepSounds;
 using Ts_Core.Services.MapRelated.TsCoreGreenhouse;
+using Ts_Core.Services.MapRelated.TsCoreLoopMusic;
+using Ts_Core.Services.MapRelated.TsCoreNoFurniture;
 using Ts_Core.Services.MapRelated.TsCoreOutOfBoundsMask;
+using Ts_Core.Services.MapRelated.TsCorePlayerLight;
+using Ts_Core.Services.MapRelated.TsCorePreventDebrisSinking;
 using Ts_Core.Services.MapRelated.TsCoreSeasonalTerrainFeatures;
 using Ts_Core.Services.MapRelated.TsCoreSecretWoodsEffects;
 using Ts_Core.Services.MapRelated.TsCoreSecretWoodsMusic;
+using Ts_Core.Services.MapRelated.TsCoreTransferChest;
 using Ts_Core.Services.MapRelated.TsCoreWaterColor;
 using Ts_Core.Services.Migration;
 using Ts_Core.Services.Notification;
@@ -148,6 +155,7 @@ namespace Ts_Core
             CustomObjectDropService.Initialize(helper, Monitor);
             CustomObjectDropPatch.Apply(harmony, Monitor);
             SpawnChestPatch.Apply(harmony, Monitor);
+            TransferChestPatch.Apply(harmony, Monitor);
             FruitTreeGrowthPatch.Apply(harmony);
 
             // Cellar内でバニラの壁紙・床材アイテムを使用可能にします。
@@ -213,11 +221,23 @@ namespace Ts_Core
             // 秘密の森のBGM定義を対象マップに適用
             TsCoreSecretWoodsMusicPatch.Apply(harmony, Monitor);
 
+            // マップ指定BGMの繰り返し再生
+            TsCoreLoopMusicService.Initialize(helper, Monitor, harmony);
+
             // 馬に乗ったまま対象の屋内マップへワープ
             TsCoreAllowHorseWarpPatch.Apply(harmony, Monitor);
 
             // マップごとの水面エフェクトの描画色を適用
             TsCoreWaterColorPatch.Apply(harmony, Monitor);
+
+            // 歩行可能な水タイルでのアイテム水没を防止
+            TsCorePreventDebrisSinkingPatch.Apply(harmony, Monitor);
+
+            // 指定アイテムをNoFurnitureの設置制限から除外
+            TsCoreNoFurniturePatch.Apply(harmony, Monitor);
+
+            // 屋内マップの足音タイプ指定
+            TsCoreFootstepSoundsPatch.Apply(harmony, Monitor);
 
             // 地形要素の見た目を実際の季節に合わせる
             TsCoreSeasonalTerrainFeaturesPatch.Apply(harmony, Monitor);
@@ -576,6 +596,12 @@ namespace Ts_Core
                 helper,
                 Monitor);
 
+            // ロケーションごとのタイルシート画像差し替え
+            MapTilesheetOverrideService.Initialize(helper, Monitor);
+
+            // マップ指定のプレイヤー追従ライト
+            TsCorePlayerLightService.Initialize(helper, Monitor);
+
             //----------------------------------------
             // Timed Exitサービス初期化
             //----------------------------------------
@@ -685,6 +711,7 @@ namespace Ts_Core
                 += BigCraftableSleepActionService.OnDayStarted;
 
             // Custom Object Spawns
+            TransferChestService.Initialize(helper, Monitor);
             CustomObjectSpawnService.Initialize(helper, Monitor);
 
             // GMCM初期更新用

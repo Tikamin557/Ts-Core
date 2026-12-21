@@ -172,6 +172,15 @@
   "config.ShortcutPanelDiagnostic.description": "If the Shortcut Panel is displayed in the wrong position, press this button and then share your SMAPI log. It records the display, viewport, current settings, and position calculation values used by T\\'s Core.",
   "config.ShortcutPanelDiagnostic.button": "Output Position Diagnostic Log",
   "shortcutPanel.OpenSmapiConsole": "T's Core / Show SMAPI Console",
+  "shortcutPanel.ConsoleCommand": "T's Core / Console Command",
+  "shortcutPanel.ConsoleCommand.title": "Console Command",
+  "shortcutPanel.ConsoleCommand.example": "Example: tsRLD \"Your.ContentPack.ID\"",
+  "shortcutPanel.ConsoleCommand.hint": "Register a command to run from this shortcut.",
+  "shortcutPanel.ConsoleCommand.register": "Register",
+  "shortcutPanel.ConsoleCommand.invalid": "Enter one console command.",
+  "shortcutPanel.ConsoleCommand.saveError": "Could not save the shortcut. Check the SMAPI log.",
+  "shortcutPanel.ConsoleCommand.unavailable": "Console command execution is unavailable in this SMAPI version.",
+  "shortcutPanel.ConsoleCommand.executeError": "Could not send the command to SMAPI.",
   "shortcutPanel.SmapiConsole.title": "SMAPI Console",
   "shortcutPanel.SmapiConsole.readError": "Failed to read the current SMAPI log.",
   "shortcutPanel.SmapiConsole.statusError": "Log read error",
@@ -214,5 +223,11 @@
   "modConflict.logMessage": "The following mods are installed together",
   "customFlooring.identification.active": "T's Core Custom Flooring Identification Active",
   "customRecipePages.showVanilla": "Show Vanilla Page",
-  "customRecipePages.showTsCore": "Show T's Core Custom Page"
+  "customRecipePages.showTsCore": "Show T's Core Custom Page",
+  "transferChest.delivered": "Your cargo has arrived at your home!",
+  "transferChest.lostAndFound": "Some or all of your cargo was delivered to the Lost and Found box.",
+  "transferChest.menu.source": "Transfer Chest (Sends items home)",
+  "transferChest.menu.nextDay": "Transfer Chest (Delivered home the next day)",
+  "transferChest.menu.days": "Transfer Chest (Delivered home in {{days}} days)",
+  "transferChest.menu.receiving": "Delivery Chest (Disappears when emptied)"
 }

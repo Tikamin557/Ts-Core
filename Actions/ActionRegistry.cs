@@ -243,6 +243,13 @@ namespace Ts_Core.Actions
                     return false;
             }
 
+            // 効果音名などの既存引数と衝突しないよう、
+            // StopMusicは各形式の従来の最終引数の後ろにのみ追加できます。
+            bool hasStopMusicSuffix = string.Equals(
+                action[^1],
+                "StopMusic",
+                StringComparison.OrdinalIgnoreCase);
+
             //----------------------------------------
             // Warp形式
             //----------------------------------------
@@ -256,7 +263,7 @@ namespace Ts_Core.Actions
             // <Action> <Location> <X> <Y> <Facing> <AudioCue> <RepeatCount>
             // <Action> <Location> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs>
             // <Action> <Location> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs>
-            // <Action> <Location> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs>
+            // <Action> <Location> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs> [StopMusic]
             //----------------------------------------
 
             if (action.Length >= 4
@@ -265,7 +272,9 @@ namespace Ts_Core.Actions
                 && int.TryParse(action[2], out int x)
                 && int.TryParse(action[3], out int y))
             {
-                if (action.Length > 10)
+                bool stopMusic = action.Length == 11 && hasStopMusicSuffix;
+
+                if (action.Length > 10 && !stopMusic)
                     return false;
 
                 int? facingDirection = null;
@@ -378,7 +387,8 @@ namespace Ts_Core.Actions
                     audioRepeatCount,
                     audioIntervalMs,
                     blackoutDurationMs,
-                    audioStartDelayMs);
+                    audioStartDelayMs,
+                    stopMusic);
 
                 return true;
             }
@@ -392,16 +402,19 @@ namespace Ts_Core.Actions
             // <Action> <Location> <UniqueKey> <Facing> <AudioCue> <RepeatCount>
             // <Action> <Location> <UniqueKey> <Facing> <AudioCue> <RepeatCount> <IntervalMs>
             // <Action> <Location> <UniqueKey> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs>
-            // <Action> <Location> <UniqueKey> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs>
+            // <Action> <Location> <UniqueKey> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs> [StopMusic]
             //----------------------------------------
 
             if (action.Length >= 3
-                && action.Length <= 9
+                && (action.Length <= 9
+                    || action.Length == 10 && hasStopMusicSuffix)
                 && TilePropertyWarpService.TryResolve(
                     action[1],
                     action[2],
                     out Point tilePropertyPoint))
             {
+                bool stopMusic = action.Length == 10 && hasStopMusicSuffix;
+
                 int? facingDirection = null;
                 string? audioCue = null;
 
@@ -510,7 +523,8 @@ namespace Ts_Core.Actions
                     audioRepeatCount,
                     audioIntervalMs,
                     blackoutDurationMs,
-                    audioStartDelayMs);
+                    audioStartDelayMs,
+                    stopMusic);
 
                 return true;
             }
@@ -524,7 +538,7 @@ namespace Ts_Core.Actions
             // <Action> <Provider> <X> <Y> <Facing> <AudioCue> <RepeatCount>
             // <Action> <Provider> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs>
             // <Action> <Provider> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs>
-            // <Action> <Provider> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs>
+            // <Action> <Provider> <X> <Y> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs> [StopMusic]
             //----------------------------------------
 
             if (action.Length >= 4
@@ -533,7 +547,9 @@ namespace Ts_Core.Actions
                 && int.TryParse(action[2], out int providerX)
                 && int.TryParse(action[3], out int providerY))
             {
-                if (action.Length > 10)
+                bool stopMusic = action.Length == 11 && hasStopMusicSuffix;
+
+                if (action.Length > 10 && !stopMusic)
                     return false;
 
                 int? facingDirection = null;
@@ -658,7 +674,8 @@ namespace Ts_Core.Actions
                     audioRepeatCount,
                     audioIntervalMs,
                     blackoutDurationMs,
-                    audioStartDelayMs);
+                    audioStartDelayMs,
+                    stopMusic);
 
                 return true;
             }
@@ -672,11 +689,13 @@ namespace Ts_Core.Actions
             // <Action> <Provider> <Facing> <AudioCue> <RepeatCount>
             // <Action> <Provider> <Facing> <AudioCue> <RepeatCount> <IntervalMs>
             // <Action> <Provider> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs>
-            // <Action> <Provider> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs>
+            // <Action> <Provider> <Facing> <AudioCue> <RepeatCount> <IntervalMs> <BlackoutDurationMs> <AudioStartDelayMs> [StopMusic]
             //----------------------------------------
 
+            bool providerStopMusic = action.Length == 9 && hasStopMusicSuffix;
+
             if (action.Length < 2
-                || action.Length > 8)
+                || action.Length > 8 && !providerStopMusic)
             {
                 return false;
             }
@@ -794,7 +813,8 @@ namespace Ts_Core.Actions
                     providerAudioIntervalMs,
                     providerBlackoutDurationMs,
                     providerAudioStartDelayMs,
-                    sourceLocation);
+                    sourceLocation,
+                    providerStopMusic);
             }
 
             //----------------------------------------
@@ -809,7 +829,8 @@ namespace Ts_Core.Actions
                 providerAudioRepeatCount,
                 providerAudioIntervalMs,
                 providerBlackoutDurationMs,
-                providerAudioStartDelayMs);
+                providerAudioStartDelayMs,
+                providerStopMusic);
         }
 
         //----------------------------------------

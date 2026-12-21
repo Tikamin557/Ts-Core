@@ -144,13 +144,13 @@ T's CoreのWarp Actionは、すべて同じ構文を使用します。
 #### Provider / Location
 
 ``` text
-<Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 #### 座標の直接指定
 
 ``` text
-<Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 `<Action>` は次のいずれかに置き換えます。
@@ -197,7 +197,7 @@ TsCoreWarpPoint = <UniqueKey> [OffsetX] [OffsetY]
 そのKeyをT's CoreのWarp Actionで指定します。
 
 ``` text
-<Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 たとえば、行き先Tileに次のPropertyを設定します。
@@ -425,6 +425,16 @@ Warp Actionの開始後です。
 
 ------------------------------------------------------------------------
 
+### StopMusic（v2.1.8）
+
+`AudioStartDelayMs` の後に文字列 `StopMusic` を追加します。**それ以前の省略可能な引数もすべて指定**してください。`TsCoreWarp`、`TsCoreMagicWarp`、`TsCoreMagicWarp_Simple` の座標・タイルキー・Provider指定に対応します。省略時は従来の動作です。
+
+```text
+TsCoreMagicWarp FarmHouseFront Auto wand 1 100 500 0 StopMusic
+```
+
+ワープ演出やSEの開始前に移動元のDefault/SubLocation BGMを停止し、移動中の再開を抑制します。移動完了後は目的地の通常のBGM制御へ戻ります。SEや他のMusicContextは停止しません。恒久的な消音ではありません。イベント終了Warpには既存のBGM停止処理があるため、この指定は不要です。
+
 ### 省略可能な引数の順序
 
 省略可能な引数の完全な順序は次のとおりです。
@@ -444,6 +454,7 @@ Warp Actionの開始後です。
   `BlackoutDurationMs`   通常 `0` / 魔法 `100`                    ワープ前に画面を完全な黒の状態で維持する時間。
 
   `AudioStartDelayMs`    `0`                      Audio Cueの再生を開始するまでの遅延。
+  `StopMusic`            省略                     暗転中の移動元BGM停止（v2.1.8）。
   ------------------------------------------------------------------------------------------------
 
 これらの引数は位置によって判定されるため、後ろのオプションを指定する場合は、それより前の値も指定する必要があります。

@@ -129,13 +129,13 @@ All T's Core Warp Actions use the same syntax.
 #### Provider / Location
 
 ```text
-<Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 #### Direct Coordinates
 
 ```text
-<Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 Replace `<Action>` with:
@@ -179,7 +179,7 @@ TsCoreWarpPoint = <UniqueKey> [OffsetX] [OffsetY]
 Then use the key in any T's Core Warp Action:
 
 ```text
-<Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+<Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 For example, a destination tile can contain:
@@ -388,6 +388,16 @@ after the Warp Action begins.
 
 ---
 
+### StopMusic (v2.1.8)
+
+Append the literal `StopMusic` **after AudioStartDelayMs**, including all preceding optional arguments. Accepted by `TsCoreWarp`, `TsCoreMagicWarp` and `TsCoreMagicWarp_Simple` for coordinates, tile keys and providers. Omit the suffix for existing behavior.
+
+```text
+TsCoreMagicWarp FarmHouseFront Auto wand 1 100 500 0 StopMusic
+```
+
+Stops the source map's Default/SubLocation music before warp effects and sounds begin and suppresses its restart while the transition is active. Destination music is handled normally when the warp completes. Sound effects and other music contexts are not stopped; this is not a permanent mute. Event-ending warps already have their own music suppression, so this option is unnecessary for them.
+
 ### Optional Argument Order
 
 The complete optional argument order is:
@@ -400,6 +410,7 @@ The complete optional argument order is:
 | `IntervalMs` | `100` | Interval between repeated audio cues. |
 | `BlackoutDurationMs` | `0` for normal Warp, `100` for Magic types | Time the screen remains completely black before warping. |
 | `AudioStartDelayMs` | `0` | Delay before audio playback begins. |
+| `StopMusic` | Omitted | Stops source map music during the warp (v2.1.8). |
 
 Because these arguments are positional, preceding values must be included when specifying later options.
 

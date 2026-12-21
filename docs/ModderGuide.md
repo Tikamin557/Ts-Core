@@ -68,13 +68,15 @@ T's Core currently provides the following systems.
 | Location Services | Provides player location information and related features. |
 | Warp Services | Provides Warp Actions and reusable Warp Providers. |
 | Event Commands | Temporary tile changes, event-ending warp actions, event-only zoom, and simultaneous actor movement. |
-| Map Properties | Adds custom map properties for additional location behavior. |
+| Map Properties | Custom location behavior, including music loops, footsteps, player lights, water colors and placement controls. |
+| Transfer Chests | Scheduled cargo delivery to a farmhouse. |
+| Map Tilesheet Overrides | Location-specific tilesheet image replacement. |
 | Building Services | Adds custom settings and visual features to buildings. |
 | BigCraftable Extension | BigCraftable Extensions registered through `TsCore/BigCraftableExtension` can add configurable interactions, collision sizes, placement conditions, textures, animations, effects, lights, and other optional behavior to BigCraftables. |
 | Decoratable Cellar | Wallpaper and flooring customization for Cellar locations using map and tile properties. |
 | Custom Flooring | Configurable flooring variants, textures, previews, sounds, and randomization through `TsCore/CustomFlooring`. |
 | Custom Recipe Pages | Dedicated crafting/cooking recipe pages through `TsCore/CustomRecipePages`, with Better Crafting support. |
-| Custom Objects | Daily or one-time spawning of breakable Objects, forage, barrels/crates, storage and treasure chests, BigCraftable equipment and large resource clumps through `TsCore/CustomObjectSpawns`, and extra drops for supported breakable Objects through `TsCore/CustomObjectDrops`. |
+| Custom Objects | Daily or one-time spawning of breakable Objects, forage, barrels/crates, storage and treasure chests, BigCraftable equipment and large resource clumps through `TsCore/CustomObjectSpawns`, with scheduled resets, water spawning and weighted treasure rewards, and extra drops for supported breakable Objects through `TsCore/CustomObjectDrops`. |
 | Ignore Missing Location Warnings | Changes explicitly registered retired Location warnings to TRACE. |
 | Custom Triggers | `TsCoreTimeChanged` for time-change Trigger Actions. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
@@ -91,7 +93,7 @@ T's Core currently provides the following systems.
 | Polyamory Sweet Rooms Integration | Allows supported Farmhouse mods to provide configurable spouse room presets for Polyamory Sweet Rooms. |
 | Other Features | Provides additional Tile Actions and Game State Queries, including custom sleeping actions and location category checks. |
 | Content Patcher Tokens | Provides custom tokens for use with Content Patcher. |
-| Shortcut Panel | Provides a customizable in-game shortcut panel, optional free positioning, CJB Cheats Menu warp shortcuts, customizable icon assets, a symbol color setting, and a public API for C# mods. |
+| Shortcut Panel | Provides a customizable in-game shortcut panel, optional free positioning, CJB Cheats Menu warp shortcuts, customizable icon assets, console command shortcuts, a symbol color setting, and a public API for C# mods. |
 | Shared Utilities | Provides common functionality shared between T's Mods. |
 
 See the [Detailed Documentation](#-detailed-documentation) section for individual guides.
@@ -117,6 +119,7 @@ Custom definitions can be registered for:
 - Custom Recipe Pages definitions
 - Custom Object spawn and drop definitions (`TsCore/CustomObjectSpawns`, `TsCore/CustomObjectDrops`)
 - Custom Fish Area definitions (`TsCore/CustomFishAreas`)
+- Map tilesheet override definitions (`TsCore/MapTilesheetOverrides`)
 - Retired Location warning definitions (`TsCore/IgnoreMissingLocationWarnings`)
 - Ingredient-free recipe markers in crafting/cooking data
 - Dialogues
@@ -179,6 +182,8 @@ This includes support for changes to T's Core custom Data Assets, ConfigSchema, 
 
 Starting in v2.1.5, `tscore_i18n_cp_reload <ContentPackId>` also reloads translation files.
 
+Starting in v2.1.8, `tsRLD <ContentPackId>` is an equivalent shorter alias.
+
 For details, see the **[Content Patcher Integration Guide](ModderGuide_ContentPatcherIntegration.md)**.
 
 ---
@@ -207,6 +212,8 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 - [Event Commands](ModderGuide_EventCommands.md)
 - [Warp Services](ModderGuide_WarpServices.md)
 - [Map Properties](ModderGuide_MapProperties.md)
+- [Transfer Chests](ModderGuide_TransferChests.md)
+- [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 - [Building Services](ModderGuide_BuildingServices.md)
 - [BigCraftable Extension](ModderGuide_BigCraftableExtension.md)
 - [Decoratable Cellar](ModderGuide_DecoratableCellar.md)
@@ -314,3 +321,15 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 ## What changed in v2.1.7
 
 - [Custom Fish Areas](ModderGuide_CustomFishAreas.md#drawlayer): added `DrawLayer` to control whether each area is drawn behind or in front of characters and event actors, while preserving the previous drawing order by default.
+
+## What changed in v2.1.8
+
+- [Transfer Chests](ModderGuide_TransferChests.md): scheduled item delivery to a farmhouse, receiving chests and Lost and Found fallback.
+- [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md): location-specific tilesheet textures.
+- [Map Properties](ModderGuide_MapProperties.md): looping music with rain option, indoor and custom tile footsteps, following player lights, tile water colors, NoFurniture exceptions and debris sinking prevention.
+- [Custom Objects](ModderGuide_CustomObjects.md): scheduled resets, walkable water spawning, weighted treasure rewards and unopened lights.
+- [Warp Services](ModderGuide_WarpServices.md): optional `StopMusic` suffix.
+- [Shortcut Panel](ModderGuide_ShortcutPanel.md): console command shortcuts and a customizable icon.
+- [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload): `tsRLD` alias for translation and pack reloading.
+
+Use `"MinimumVersion": "2.1.8"` in the T's Core dependency of Content Packs using these features.

@@ -5,6 +5,7 @@ using StardewValley;
 using StardewValley.TerrainFeatures;
 using Ts_Core.Models.ObjectRelated;
 using Ts_Core.Services.BigCraftableRelated;
+using Ts_Core.Services.MapRelated.TsCoreTransferChest;
 using xTile.Layers;
 using SObject = StardewValley.Object;
 
@@ -12,7 +13,7 @@ namespace Ts_Core.Services.ObjectRelated
 {
     /// <summary>
     /// 毎朝、登録されたエリアに指定Objectを生成します。
-    /// 既存の配置は維持し、ホストのみが生成処理を行います。
+    /// 通常は既存の配置を維持し、ホストのみが生成・リセットを行います。
     /// </summary>
     internal static class CustomObjectSpawnService
     {
@@ -29,8 +30,8 @@ namespace Ts_Core.Services.ObjectRelated
         private static readonly List<(GameLocation Location, Vector2 Tile, SObject Item)> expiringForage = new();
 
         // Idsは全季節の現存数判定用、SpawnIdsは当日の生成抽選用です。
-        private sealed record SpawnItem(string Name, string[] Ids, string[] SpawnIds, double Weight, int? MaxCount, bool IsForage = false, CustomObjectSpawnItemModel? ChestDefinition = null, bool Protect = false);
-        private sealed record SpawnArea(Rectangle Bounds, HashSet<string>? Types, HashSet<string>? IgnoreFrontLayers, HashSet<string> ForageDecorations, bool RemoveForageAtDayEnd,
+        private sealed record SpawnItem(string Name, string[] Ids, string[] SpawnIds, double Weight, int? MaxCount, bool IsForage = false, CustomObjectSpawnItemModel? ChestDefinition = null, bool Protect = false, ObjectSpawnResetService.Timing ResetTiming = ObjectSpawnResetService.Timing.None);
+        private sealed record SpawnArea(Rectangle Bounds, HashSet<string>? Types, HashSet<string>? IgnoreFrontLayers, HashSet<string> ForageDecorations, bool AllowWaterTiles, bool RemoveForageAtDayEnd,
             List<ContainerDropModel>? ContainerDrops, int? MaxCount, List<CustomObjectSpawnAmountModel> Amounts, List<SpawnItem> Items);
         private sealed record AreaState(SpawnArea Area, Dictionary<string, int> Counts);
 
@@ -45,6 +46,7 @@ namespace Ts_Core.Services.ObjectRelated
             SpawnContainerService.Initialize(helper, modMonitor);
             SpawnChestService.Initialize(helper, modMonitor);
             SpawnEquipmentService.Initialize(helper, modMonitor);
+            ObjectSpawnResetService.Initialize(helper, modMonitor);
             helper.Events.GameLoop.DayStarted += OnDayStarted;
             helper.Events.GameLoop.DayEnding += OnDayEnding;
             helper.Events.GameLoop.ReturnedToTitle += (_, _) => expiringForage.Clear();
@@ -55,6 +57,8 @@ namespace Ts_Core.Services.ObjectRelated
         {
             if (!Context.IsMainPlayer || Context.ScreenId != 0)
                 return;
+
+            ObjectSpawnResetService.RemoveExpired(dayEnding: true);
 
             foreach (var entry in expiringForage)
                 if (entry.Location.Objects.TryGetValue(entry.Tile, out var current) && ReferenceEquals(current, entry.Item))
@@ -68,6 +72,9 @@ namespace Ts_Core.Services.ObjectRelated
         {
             if (!Context.IsWorldReady || !Context.IsMainPlayer || Context.ScreenId != 0)
                 return;
+
+            // 前日の終了処理が実行されなかったセーブでも、生成数の集計前に期限切れを整理します。
+            ObjectSpawnResetService.RemoveExpired(dayEnding: false);
 
             Dictionary<string, CustomObjectSpawnModel> definitions;
             try
@@ -127,7 +134,7 @@ namespace Ts_Core.Services.ObjectRelated
             {
                 try
                 {
-                    SpawnArea? area = PrepareArea($"{id}/Areas[{i}]", definition.Areas[i], back, season);
+                    SpawnArea? area = PrepareArea($"{id}/Areas[{i}]", definition.Areas[i], back, season, definition.ResetTiming, definition.SpawnOnce);
                     if (area != null)
                         areas.Add((i, area));
                 }
@@ -138,7 +145,9 @@ namespace Ts_Core.Services.ObjectRelated
             }
 
             var allIds = new HashSet<string>(areas.SelectMany(p => p.Area.Items).SelectMany(p => p.Ids), StringComparer.Ordinal);
-            IEnumerable<(Vector2 Tile, string Id)> occupants = location.Objects.Pairs.Select(p => (p.Key, GetCountId(p.Value)));
+            IEnumerable<(Vector2 Tile, string Id)> occupants = location.Objects.Pairs
+                .Where(p => p.Value is not StardewValley.Objects.Chest chest || !TransferChestService.IsTransferChest(chest))
+                .Select(p => (p.Key, GetCountId(p.Value)));
             if (allIds.Any(Clumps.ContainsKey))
                 occupants = occupants.Concat(from clump in location.resourceClumps
                                              join type in Clumps on clump.parentSheetIndex.Value equals type.Value
@@ -184,7 +193,7 @@ namespace Ts_Core.Services.ObjectRelated
         }
 
         /// <summary>範囲をマップ内に制限し、無効な数値・Object名称を除外します。</summary>
-        private static SpawnArea? PrepareArea(string id, CustomObjectSpawnAreaModel? area, Layer back, Season season)
+        private static SpawnArea? PrepareArea(string id, CustomObjectSpawnAreaModel? area, Layer back, Season season, string? resetTiming, bool spawnOnce)
         {
             if (area == null || area.MaxCount < 0 || area.SpawnAmounts == null || area.Items == null)
             {
@@ -228,6 +237,13 @@ namespace Ts_Core.Services.ObjectRelated
                     continue;
                 }
 
+                // 不正な値は警告し、意図しない削除を避けるためNoneとして扱います。
+                var reset = default(ObjectSpawnResetService.Timing);
+                if (!ObjectSpawnResetService.TryParseTiming(item.ResetTiming ?? resetTiming, out reset))
+                    Warn(id, $"Invalid ResetTiming '{item.ResetTiming ?? resetTiming}'. Reset disabled for this item.");
+                if (spawnOnce)
+                    reset = ObjectSpawnResetService.Timing.None;
+
                 // 採取物は通常ObjectのIDを直接指定し、破壊可能Objectの名称とは別に検証します。
                 if (!string.IsNullOrWhiteSpace(item.ForageItemId))
                 {
@@ -239,7 +255,7 @@ namespace Ts_Core.Services.ObjectRelated
                         continue;
                     }
                     var forageIds = new[] { forageId };
-                    items.Add(new SpawnItem(forageId, forageIds, forageIds, item.Weight, item.MaxCount, true));
+                    items.Add(new SpawnItem(forageId, forageIds, forageIds, item.Weight, item.MaxCount, true, ResetTiming: reset));
                     continue;
                 }
 
@@ -255,7 +271,7 @@ namespace Ts_Core.Services.ObjectRelated
                         continue;
                     }
                     if (seen.Add(name))
-                        items.Add(new SpawnItem(name, new[] { name }, new[] { name }, item.Weight, item.MaxCount, Protect: item.PreventRemoval));
+                        items.Add(new SpawnItem(name, new[] { name }, new[] { name }, item.Weight, item.MaxCount, Protect: item.PreventRemoval, ResetTiming: reset));
                     continue;
                 }
                 if (SpawnChestService.TryGetId(name, out string chestId))
@@ -267,7 +283,7 @@ namespace Ts_Core.Services.ObjectRelated
                     else
                     {
                         var chestIds = new[] { chestId };
-                        items.Add(new SpawnItem(name, chestIds, chestIds, item.Weight, item.MaxCount, ChestDefinition: item, Protect: item.PreventRemoval));
+                        items.Add(new SpawnItem(name, chestIds, chestIds, item.Weight, item.MaxCount, ChestDefinition: item, Protect: item.PreventRemoval, ResetTiming: reset));
                     }
                     continue;
                 }
@@ -276,7 +292,7 @@ namespace Ts_Core.Services.ObjectRelated
                     if (seen.Add(name))
                     {
                         var idsForContainer = new[] { containerId };
-                        items.Add(new SpawnItem(name, idsForContainer, idsForContainer, item.Weight, item.MaxCount));
+                        items.Add(new SpawnItem(name, idsForContainer, idsForContainer, item.Weight, item.MaxCount, ResetTiming: reset));
                     }
                     else
                         Warn(id, $"Duplicate Item '{name}' ignored.");
@@ -304,7 +320,7 @@ namespace Ts_Core.Services.ObjectRelated
                 }
                 if (ids.Count > 0)
                     items.Add(new SpawnItem(name, ids.ToArray(),
-                        CustomObjectNameService.GetSpawnIds(name, season, ids), item.Weight, item.MaxCount));
+                        CustomObjectNameService.GetSpawnIds(name, season, ids), item.Weight, item.MaxCount, ResetTiming: reset));
             }
             if (!items.Any(p => p.Weight > 0))
             {
@@ -330,7 +346,7 @@ namespace Ts_Core.Services.ObjectRelated
                 name.StartsWith("AlwaysFront", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
             var decorations = layers.Where(name => name.StartsWith("Buildings", StringComparison.Ordinal) &&
                 name.Length > 9 && name.Skip(9).All(char.IsDigit)).ToHashSet(StringComparer.Ordinal);
-            return new SpawnArea(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1), types, ignored, decorations, area.RemoveForageAtDayEnd, area.ContainerDrops, area.MaxCount, amounts, items);
+            return new SpawnArea(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1), types, ignored, decorations, area.AllowWaterTiles, area.RemoveForageAtDayEnd, area.ContainerDrops, area.MaxCount, amounts, items);
         }
 
         //----------------------------------------
@@ -391,7 +407,10 @@ namespace Ts_Core.Services.ObjectRelated
                     selected.Ids[Game1.random.Next(selected.Ids.Length)];
                 if (Clumps.TryGetValue(itemId, out int indexId))
                 {
-                    location.resourceClumps.Add(new ResourceClump(indexId, 2, 2, tile));
+                    var clump = new ResourceClump(indexId, 2, 2, tile);
+                    location.resourceClumps.Add(clump);
+                    if (selected.Item.ResetTiming != ObjectSpawnResetService.Timing.None)
+                        ObjectSpawnResetService.Track(location, clump, selected.Item.ResetTiming);
                 }
                 else
                 {
@@ -421,7 +440,9 @@ namespace Ts_Core.Services.ObjectRelated
                     SpawnChestService.BindTreasureSource(obj, definitionId, areaIndex);
                     obj.TileLocation = tile;
                     location.Objects.Add(tile, obj);
-                    if (selected.Item.IsForage && area.RemoveForageAtDayEnd)
+                    if (selected.Item.ResetTiming != ObjectSpawnResetService.Timing.None)
+                        ObjectSpawnResetService.Track(location, tile, obj, selected.Item.ResetTiming);
+                    else if (selected.Item.IsForage && area.RemoveForageAtDayEnd)
                         expiringForage.Add((location, tile, obj));
                 }
                 foreach (AreaState other in overlapping)
@@ -480,7 +501,7 @@ namespace Ts_Core.Services.ObjectRelated
         // Map / Occupancy checks
         //----------------------------------------
 
-        /// <summary>Back系のタイルだけが存在し、既存の配置や水と衝突しない座標を許可します。</summary>
+        /// <summary>Back系のタイルだけが存在し、既存の配置や水（許可指定時を除く）と衝突しない座標を許可します。</summary>
         private static bool FitsClump(GameLocation location, Vector2 tile, SpawnArea area)
         {
             return area.Bounds.Contains((int)tile.X + 1, (int)tile.Y + 1) &&
@@ -512,8 +533,9 @@ namespace Ts_Core.Services.ObjectRelated
                     return false;
             }
 
-            if (location.isWaterTile(x, y) ||
-                location.doesTileHaveProperty(x, y, "Water", "Back") != null ||
+            // 水タイルの除外だけを任意で解除し、通行・重複等の判定は維持します。
+            if ((!area.AllowWaterTiles && (location.isWaterTile(x, y) ||
+                location.doesTileHaveProperty(x, y, "Water", "Back") != null)) ||
                 !location.isTilePassable(tile) ||
                 location.objects.ContainsKey(tile) || location.terrainFeatures.ContainsKey(tile) ||
                 location.IsTileOccupiedBy(tile, CollisionMask.All, CollisionMask.None, false) ||

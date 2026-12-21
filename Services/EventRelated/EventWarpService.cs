@@ -22,6 +22,25 @@ namespace Ts_Core.Services.EventRelated
         private static readonly PerScreen<string?> MusicDestination = new();
         private static IMonitor monitor = null!;
 
+        /// <summary>
+        /// StopMusicを指定した通常WarpのBGM停止状態です。
+        /// 古いWarpの完了通知が新しいWarpのBGM制御を解除しないよう、個別に保持します。
+        /// </summary>
+        internal sealed class WarpMusicState
+        {
+            public GameLocation Source { get; }
+            public long RemainingTicks;
+            public bool Dispatched;
+
+            public WarpMusicState(GameLocation source, long remainingTicks)
+            {
+                Source = source;
+                RemainingTicks = remainingTicks;
+            }
+        }
+
+        private static readonly PerScreen<WarpMusicState?> WarpMusic = new();
+
         //----------------------------------------
         // 初期化
         //----------------------------------------
@@ -49,6 +68,7 @@ namespace Ts_Core.Services.EventRelated
                 Skipping.Value = null;
                 SuppressMapMusic.Value = false;
                 MusicDestination.Value = null;
+                WarpMusic.Value = null;
                 WarpBlackoutOverlayService.EndEventCover();
             };
         }
@@ -117,12 +137,23 @@ namespace Ts_Core.Services.EventRelated
         private static bool IsMusicSuppressed => SuppressMapMusic.Value
             && WarpBlackoutOverlayService.HasEventCover;
 
+        /// <summary>マップのBGM再生を許可できないWarp状態を他の機能から確認します。</summary>
+        internal static bool IsMapMusicBlocked => IsMusicSuppressed || WarpMusic.Value != null;
+
         private static bool BeforeMusicChange(string newTrackName, MusicContext music_context)
         {
             if (IsMusicSuppressed && IsMusicDestination(Game1.currentLocation))
                 ReleaseMapMusic();
 
-            return !IsMusicSuppressed
+            if (WarpMusic.Value is WarpMusicState state
+                && state.Dispatched
+                && Game1.currentLocation is GameLocation current
+                && !ReferenceEquals(current, state.Source))
+            {
+                ReleaseWarpMusic(state);
+            }
+
+            return (!IsMusicSuppressed && WarpMusic.Value == null)
                 || music_context is not (MusicContext.Default or MusicContext.SubLocation)
                 || string.Equals(newTrackName, "none", StringComparison.OrdinalIgnoreCase);
         }
@@ -139,7 +170,15 @@ namespace Ts_Core.Services.EventRelated
             if (IsMusicSuppressed && IsMusicDestination(newLocation))
                 ReleaseMapMusic();
 
-            return !IsMusicSuppressed;
+            // 実際の移動先で解除するため、バニラによる移動先の変更にも対応します。
+            if (WarpMusic.Value is WarpMusicState state
+                && state.Dispatched
+                && !ReferenceEquals(newLocation, state.Source))
+            {
+                ReleaseWarpMusic(state);
+            }
+
+            return !IsMusicSuppressed && WarpMusic.Value == null;
         }
 
         /// <summary>
@@ -169,6 +208,53 @@ namespace Ts_Core.Services.EventRelated
         }
 
         //----------------------------------------
+        // 通常WarpのBGM停止オプション
+        //----------------------------------------
+
+        /// <summary>
+        /// マップBGMを停止し、移動元のBGMが再開されないようにします。
+        /// 効果音やイベントなど、別のMusicContextは制御しません。
+        /// </summary>
+        internal static WarpMusicState BeginWarpMusic(int blackoutDurationMs)
+        {
+            // 演出時間や通信待ちを考慮し、指定暗転時間に30秒の余裕を加えます。
+            var state = new WarpMusicState(
+                Game1.currentLocation,
+                1800L + Math.Max(0, blackoutDurationMs) * 60L / 1000L);
+
+            WarpMusic.Value = state;
+            Game1.stopMusicTrack(MusicContext.Default);
+            Game1.stopMusicTrack(MusicContext.SubLocation);
+            return state;
+        }
+
+        /// <summary>
+        /// Warp要求を登録し、移動完了時にBGM制限を解除します。
+        /// 同じマップへのWarpなど、通常のBGM切替が行われない場合も引き継ぎます。
+        /// </summary>
+        internal static void PrepareWarpMusic(WarpMusicState state, LocationRequest request)
+        {
+            if (!ReferenceEquals(WarpMusic.Value, state))
+                return;
+
+            state.Dispatched = true;
+            request.OnWarp += () => ReleaseWarpMusic(state, restoreCurrentLocation: true);
+        }
+
+        /// <summary>
+        /// 対象WarpのBGM制限だけを解除し、必要に応じて現在地のBGMを再判定します。
+        /// </summary>
+        internal static void ReleaseWarpMusic(WarpMusicState state, bool restoreCurrentLocation = false)
+        {
+            if (!ReferenceEquals(WarpMusic.Value, state))
+                return;
+
+            WarpMusic.Value = null;
+            if (restoreCurrentLocation && Context.IsWorldReady && Game1.currentLocation is GameLocation location)
+                GameLocation.HandleMusicChange(location, location);
+        }
+
+        //----------------------------------------
         // Warp実行
         //----------------------------------------
 
@@ -180,6 +266,16 @@ namespace Ts_Core.Services.EventRelated
         {
             if (SuppressMapMusic.Value && !WarpBlackoutOverlayService.HasEventCover)
                 ReleaseMapMusic(restoreCurrentLocation: true);
+
+            if (WarpMusic.Value is WarpMusicState state)
+            {
+                if (!Context.IsWorldReady)
+                    WarpMusic.Value = null;
+                else if (--state.RemainingTicks <= 0
+                    || (state.Dispatched && Game1.currentLocation is GameLocation currentLocation
+                        && !ReferenceEquals(currentLocation, state.Source)))
+                    ReleaseWarpMusic(state, restoreCurrentLocation: true);
+            }
 
             var pending = Pending.Value;
             if (pending == null || !Context.IsWorldReady)

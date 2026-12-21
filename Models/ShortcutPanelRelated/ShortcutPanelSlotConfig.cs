@@ -27,6 +27,9 @@ namespace Ts_Core.Models.ShortcutPanelRelated
             set;
         }
 
+        /// <summary>コンソールコマンドの登録内容です。専用Mod機能のスロットだけで使用します。</summary>
+        public string? ConsoleCommand { get; set; }
+
         /// <summary>
         /// GMCM個別設定の対象Mod UniqueIDです。
         /// </summary>

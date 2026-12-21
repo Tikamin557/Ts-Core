@@ -19,7 +19,7 @@ namespace Ts_Core.Services.ObjectRelated
         private static IMonitor monitor = null!;
         private static bool refreshPending;
 
-        private sealed record TreasureDefinition(string Id, int AreaIndex, CustomObjectSpawnAreaModel Area, bool CanBreak);
+        private sealed record TreasureDefinition(string Id, int AreaIndex, CustomObjectSpawnAreaModel Area, bool CanBreak, int? LightUntilOpened);
         private static readonly Dictionary<string, string> ChestIds = new(StringComparer.OrdinalIgnoreCase)
         {
             ["Chest"] = "(BC)130",
@@ -47,7 +47,7 @@ namespace Ts_Core.Services.ObjectRelated
         // Existing treasure / Configuration refresh
         //----------------------------------------
 
-        /// <summary>ロードとCPの設定変更後に、既存の報酬箱の破壊可否だけを同期します。</summary>
+        /// <summary>ロードとCPの設定変更後に、既存の報酬箱の破壊可否とライト設定を同期します。</summary>
         internal static void Initialize(IModHelper helper, IMonitor modMonitor)
         {
             monitor = modMonitor;
@@ -67,6 +67,7 @@ namespace Ts_Core.Services.ObjectRelated
                 if (Context.ScreenId == 0)
                     refreshPending = false;
             };
+            SpawnTreasureLightService.Initialize(helper, modMonitor);
         }
 
         /// <summary>Asset無効化の完了後、ホストの現在の定義を読み込みます。</summary>
@@ -99,7 +100,7 @@ namespace Ts_Core.Services.ObjectRelated
             obj.modData[SourceAreaKey] = areaIndex.ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>生成履歴や中身に触れず、現在の定義で既存の報酬箱の破壊可否を更新します。</summary>
+        /// <summary>生成履歴や中身に触れず、現在の定義で既存の報酬箱の破壊可否とライト設定を更新します。</summary>
         internal static void RefreshSettings(Dictionary<string, CustomObjectSpawnModel> definitions)
         {
             if (!Context.IsWorldReady || !Context.IsMainPlayer || Context.ScreenId != 0)
@@ -131,7 +132,7 @@ namespace Ts_Core.Services.ObjectRelated
                             break;
                         if (!byLocation.TryGetValue(location, out var candidates))
                             byLocation.Add(location, candidates = new());
-                        candidates.Add(new TreasureDefinition(pair.Key, i, area, items[0].CanBreakAfterOpen));
+                        candidates.Add(new TreasureDefinition(pair.Key, i, area, items[0].CanBreakAfterOpen, items[0].LightUntilOpened));
                     }
                 }
 
@@ -165,6 +166,7 @@ namespace Ts_Core.Services.ObjectRelated
                         string value = source.CanBreak ? "1" : "0";
                         if (obj.modData[TreasureKey] != value)
                             obj.modData[TreasureKey] = value;
+                        SpawnTreasureLightService.SetLight((Chest)obj, source.LightUntilOpened);
                     }
                 }
             }
@@ -195,8 +197,15 @@ namespace Ts_Core.Services.ObjectRelated
             {
                 if (id == Treasure && !TreasureReady)
                     throw new InvalidOperationException("TreasureChest interaction patches are unavailable.");
-                // 未配置の箱で容量も検証し、不正な候補だけを除外します。
-                Create(Vector2.Zero, id, definition);
+                // 報酬箱は抽選せず、全ての有効な候補の生成可否とスタック上限を検証します。
+                // 通常箱は従来通り、未配置の箱で収納容量を検証します。
+                if (id == Treasure)
+                {
+                    foreach (var entry in GetTreasureCandidates(definition))
+                        CreateChest(Vector2.Zero, id, definition, new[] { entry });
+                }
+                else
+                    Create(Vector2.Zero, id, definition);
                 error = "";
                 return true;
             }
@@ -210,11 +219,58 @@ namespace Ts_Core.Services.ObjectRelated
         /// <summary>通常箱はバニラの収納・容量・操作を使用し、報酬箱は専用マーカーを付けます。</summary>
         internal static Chest Create(Vector2 tile, string id, CustomObjectSpawnItemModel definition)
         {
-            var contents = definition.ChestContents ?? new List<ChestContentModel>();
-            bool treasure = id == Treasure;
-            if (treasure && contents.Count != 1)
-                throw new InvalidOperationException("TreasureChest requires exactly one ChestContents entry.");
+            if (id == Treasure)
+            {
+                var candidates = GetTreasureCandidates(definition);
+                return CreateChest(tile, id, definition, new[] { PickTreasureContent(candidates) });
+            }
 
+            return CreateChest(tile, id, definition, definition.ChestContents ?? new List<ChestContentModel>());
+        }
+
+        /// <summary>正のウェイトを持つ報酬候補を取得します。不正なウェイトや候補なしは定義エラーとします。</summary>
+        private static List<ChestContentModel> GetTreasureCandidates(CustomObjectSpawnItemModel definition)
+        {
+            var candidates = new List<ChestContentModel>();
+            foreach (var entry in definition.ChestContents ?? new List<ChestContentModel>())
+            {
+                if (entry == null || !double.IsFinite(entry.Weight) || entry.Weight < 0)
+                    throw new InvalidOperationException($"Invalid TreasureChest ChestContents Weight: ItemId='{entry?.ItemId ?? "<null>"}', Amount={entry?.Amount.ToString() ?? "<null>"}, Weight={entry?.Weight.ToString() ?? "<null>"}.");
+
+                if (entry.Weight > 0)
+                    candidates.Add(entry);
+            }
+
+            if (candidates.Count == 0)
+                throw new InvalidOperationException("TreasureChest requires at least one ChestContents entry with positive Weight.");
+
+            return candidates;
+        }
+
+        /// <summary>生成時に1種類だけ抽選します。単一候補の場合は乱数を消費しません。</summary>
+        private static ChestContentModel PickTreasureContent(List<ChestContentModel> candidates)
+        {
+            if (candidates.Count == 1)
+                return candidates[0];
+
+            // 最大値で正規化し、大きなウェイトでも合計値がオーバーフローしないようにします。
+            double max = candidates.Max(p => p.Weight);
+            double total = candidates.Sum(p => p.Weight / max);
+            double roll = Game1.random.NextDouble() * total;
+            foreach (var entry in candidates)
+            {
+                roll -= entry.Weight / max;
+                if (roll < 0)
+                    return entry;
+            }
+
+            return candidates[candidates.Count - 1];
+        }
+
+        /// <summary>選択済みの報酬、または通常箱の全内容物を従来の方法で生成します。</summary>
+        private static Chest CreateChest(Vector2 tile, string id, CustomObjectSpawnItemModel definition, IEnumerable<ChestContentModel> contents)
+        {
+            bool treasure = id == Treasure;
             Chest? chest = null;
             if (!treasure)
             {
@@ -227,16 +283,16 @@ namespace Ts_Core.Services.ObjectRelated
                 if (entry == null || string.IsNullOrWhiteSpace(entry.ItemId) ||
                     !entry.ItemId.StartsWith("(", StringComparison.Ordinal) ||
                     entry.Amount <= 0 || ItemRegistry.GetData(entry.ItemId) is not { IsErrorItem: false })
-                    throw new InvalidOperationException("Invalid ChestContents ItemId or Amount.");
+                    throw new InvalidOperationException($"Invalid ChestContents ItemId or Amount: ItemId='{entry?.ItemId ?? "<null>"}', Amount={entry?.Amount.ToString() ?? "<null>"}.");
 
                 int remaining = entry.Amount;
                 while (remaining > 0)
                 {
                     Item item = ItemRegistry.Create(entry.ItemId, allowNull: true)
-                        ?? throw new InvalidOperationException($"Could not create '{entry.ItemId}'.");
+                        ?? throw new InvalidOperationException($"Could not create '{entry.ItemId}' (Amount={entry.Amount}).");
                     int maxStack = Math.Max(1, item.maximumStackSize());
                     if (treasure && remaining > maxStack)
-                        throw new InvalidOperationException("TreasureChest Amount exceeds the item's stack limit.");
+                        throw new InvalidOperationException($"TreasureChest Amount exceeds the item's stack limit: ItemId='{entry.ItemId}', Amount={entry.Amount}, MaxStack={maxStack}.");
 
                     item.Stack = Math.Min(remaining, maxStack);
                     remaining -= item.Stack;
@@ -247,9 +303,10 @@ namespace Ts_Core.Services.ObjectRelated
                         chest.CanBeGrabbed = false;
                         chest.IsSpawnedObject = false;
                         chest.modData[TreasureKey] = definition.CanBreakAfterOpen ? "1" : "0";
+                        SpawnTreasureLightService.SetLight(chest, definition.LightUntilOpened);
                     }
                     else if (chest!.addItem(item) != null)
-                        throw new InvalidOperationException("ChestContents exceeds the chest's capacity.");
+                        throw new InvalidOperationException($"ChestContents exceeds the chest's capacity: ItemId='{entry.ItemId}', Amount={entry.Amount}.");
                 }
             }
             return chest!;

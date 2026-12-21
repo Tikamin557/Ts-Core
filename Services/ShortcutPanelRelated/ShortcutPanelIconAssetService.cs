@@ -21,7 +21,7 @@ namespace Ts_Core.Services.ShortcutPanelRelated
             "GameMenuCrafting", "GameMenuExit", "GameMenuInventory", "GameMenuMap",
             "GameMenuOptions", "GameMenuSkills", "GameMenuSocial", "GameMenuSpecialItems",
             "GmcmSelectMod", "GmcmTopMenu", "MissingShortcut", "PsrRoomPresets",
-            "ScreenshotCurrentScreen", "ScreenshotFullMap", "SmapiConsole",
+            "ScreenshotCurrentScreen", "ScreenshotFullMap", "SmapiConsole", "SmapiConsoleCommand",
             "TerrainFeatures", "TimeSkip", "TimeSkipDuration"
         };
 

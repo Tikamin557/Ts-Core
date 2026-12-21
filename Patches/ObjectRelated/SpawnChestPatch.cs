@@ -94,6 +94,7 @@ namespace Ts_Core.Patches.ObjectRelated
 
                         who.addItemByMenuIfNecessaryElseHoldUp(reward, null, false);
                         chest.Items.Clear();
+                        SpawnTreasureLightService.RemoveLight(location, chest.TileLocation);
                         chest.fixLidFrame();
                         location.playSound("openChest");
                     }

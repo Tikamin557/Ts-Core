@@ -216,6 +216,13 @@ namespace Ts_Core.Services.ShortcutPanelRelated
             helper.Events.GameLoop.UpdateTicked
                 += OnUpdateTicked;
 
+            // 他のメニューへ切り替えられた場合にも入力フォーカスを解除します。
+            helper.Events.Display.MenuChanged += (_, e) =>
+            {
+                if (e.OldMenu is ShortcutPanelConsoleCommandMenu commandMenu)
+                    commandMenu.ReleaseInput();
+            };
+
         }
 
         /// <summary>
@@ -312,6 +319,19 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                         helper.Translation.Get(
                             "shortcutPanel.SmapiConsole.androidOnly"),
                     playUnavailableSound: false));
+
+            // SMAPIコンソールコマンドの登録用Selectorです。実行時はスロットに保存したコマンドを使用します。
+            ShortcutPanelRegistry.Register(
+                new ShortcutPanelEntry(
+                    ShortcutPanelConsoleCommandService.ShortcutId,
+                    helper.Translation.Get("shortcutPanel.ConsoleCommand"),
+                    () => ShortcutPanelIconAssetService.GetTexture("SmapiConsoleCommand"),
+                    iconSourceRect: null,
+                    action: () => { },
+                    isAvailable: () => ShortcutPanelConsoleCommandService.IsAvailable()
+                        && ShortcutPanelConsoleCommandMenu.IsInputAvailable(),
+                    unavailableHoverTextProvider: () =>
+                        helper.Translation.Get("shortcutPanel.ConsoleCommand.unavailable")));
 
             //----------------------------------------
             // Game Menu
@@ -417,6 +437,50 @@ namespace Ts_Core.Services.ShortcutPanelRelated
         }
 
         //----------------------------------------
+        // Console Command
+        //----------------------------------------
+
+        /// <summary>入力画面で確定したコマンドだけを対象スロットへ保存します。</summary>
+        private static void OpenConsoleCommandSelection(int slotIndex)
+        {
+            try
+            {
+                Game1.activeClickableMenu = new ShortcutPanelConsoleCommandMenu(
+                    helper.Translation,
+                    command =>
+                    {
+                        slots[slotIndex].SetConsoleCommand(command);
+                        try
+                        {
+                            SaveSlots();
+                        }
+                        catch (Exception ex)
+                        {
+                            slots[slotIndex].Clear();
+                            monitor.Log($"Shortcut Panel: could not save console command: {ex.GetBaseException().Message}", LogLevel.Warn);
+                            throw;
+                        }
+                    },
+                    IsAndroidEnvironment());
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"Shortcut Panel: could not open console command input: {ex.GetBaseException().Message}", LogLevel.Warn);
+                Game1.showRedMessage(helper.Translation.Get("shortcutPanel.ConsoleCommand.unavailable"));
+            }
+        }
+
+        /// <summary>登録内容を変更せず、通常のSMAPIコンソール入力として実行します。</summary>
+        private static void ExecuteConsoleCommand(ShortcutPanelSlot slot)
+        {
+            if (!ShortcutPanelConsoleCommandService.TryExecute(slot.ConsoleCommand, monitor))
+            {
+                Game1.playSound("cancel");
+                Game1.showRedMessage(helper.Translation.Get("shortcutPanel.ConsoleCommand.executeError"));
+            }
+        }
+
+        //----------------------------------------
         // Game Menu Selection
         //----------------------------------------
 
@@ -518,6 +582,14 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                     "ModAction",
                     StringComparison.OrdinalIgnoreCase))
                 {
+                    if (string.Equals(config.ShortcutId, ShortcutPanelConsoleCommandService.ShortcutId,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (ShortcutPanelConsoleCommandService.TryNormalize(config.ConsoleCommand, out string command))
+                            slots[i].SetConsoleCommand(command);
+                        continue;
+                    }
+
                     if (!string.IsNullOrWhiteSpace(
                         config.ShortcutId))
                     {
@@ -593,6 +665,9 @@ namespace Ts_Core.Services.ShortcutPanelRelated
 
                     config.ShortcutId =
                         slot.ShortcutId;
+
+                    if (slot.IsConsoleCommand)
+                        config.ConsoleCommand = slot.ConsoleCommand;
                 }
 
                 //----------------------------------------
@@ -1581,6 +1656,12 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                                         helper.Translation,
                                         shortcutId =>
                                         {
+                                            if (shortcutId == ShortcutPanelConsoleCommandService.ShortcutId)
+                                            {
+                                                OpenConsoleCommandSelection(slotIndex);
+                                                return;
+                                            }
+
                                             if (shortcutId == "TsCore/GameMenuSelector")
                                             {
                                                 OpenGameMenuSelection(slotIndex);
@@ -1661,7 +1742,10 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                         return;
                     }
 
-                    entry.Execute();
+                    if (slot.IsConsoleCommand)
+                        ExecuteConsoleCommand(slot);
+                    else
+                        entry.Execute();
 
                     return;
                 }
@@ -1772,6 +1856,12 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                                     helper.Translation,
                                     shortcutId =>
                                     {
+                                        if (shortcutId == ShortcutPanelConsoleCommandService.ShortcutId)
+                                        {
+                                            OpenConsoleCommandSelection(slotIndex);
+                                            return;
+                                        }
+
                                         if (shortcutId == "TsCore/GameMenuSelector")
                                         {
                                             OpenGameMenuSelection(slotIndex);
@@ -1828,7 +1918,10 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                     return;
                 }
 
-                entry.Execute();
+                if (slot.IsConsoleCommand)
+                    ExecuteConsoleCommand(slot);
+                else
+                    entry.Execute();
                 return;
             }
 
@@ -2327,6 +2420,22 @@ namespace Ts_Core.Services.ShortcutPanelRelated
                         if (!string.IsNullOrWhiteSpace(unavailableHoverText))
                         {
                             text = unavailableHoverText;
+                        }
+                        else if (slot.IsConsoleCommand)
+                        {
+                            float maxWidth = Math.Max(32, Game1.uiViewport.Width / Math.Max(0.01f, GetDateTimeScale()) - 64);
+                            string command = ShortcutPanelConsoleCommandMenu.FitText(
+                                slot.ConsoleCommand ?? string.Empty, Game1.smallFont, maxWidth);
+                            text = entry.DisplayName
+                                + Environment.NewLine
+                                + command
+                                + Environment.NewLine
+                                + helper.Translation.Get("shortcutPanel.Hover.modFunction")
+                                + Environment.NewLine
+                                + helper.Translation.Get(
+                                    IsAndroidEnvironment()
+                                        ? "shortcutPanel.Hover.remove.android"
+                                        : "shortcutPanel.Hover.remove");
                         }
                         else if (entry.Id.StartsWith(
                                      CjbCheatsMenuWarpService.ShortcutIdPrefix,

@@ -5,6 +5,7 @@ using StardewValley;
 using StardewValley.Objects;
 using System.Globalization;
 using Ts_Core.Models.ObjectRelated;
+using Ts_Core.Services.MapRelated.TsCoreTransferChest;
 using SObject = StardewValley.Object;
 
 namespace Ts_Core.Services.ObjectRelated
@@ -222,7 +223,7 @@ namespace Ts_Core.Services.ObjectRelated
         /// <summary>生成候補のIDと範囲を照合します。通常の収納箱と報酬箱は区別します。</summary>
         private static bool Matches(EquipmentDefinition source, Vector2 tile, SObject obj)
         {
-            if (!obj.bigCraftable.Value)
+            if (!obj.bigCraftable.Value || (obj is Chest chest && TransferChestService.IsTransferChest(chest)))
                 return false;
 
             string itemId = SpawnChestService.IsTreasure(obj) ? SpawnChestService.Treasure : obj.QualifiedItemId;

@@ -49,9 +49,9 @@ tsCoreChangeMapTile Buildings7 5 7 41
 イベントの**最後のコマンド**で、T's CoreのWarp Actionの先頭に `end` を付けて使用できます。移動演出の終了後に別のLocationへ移動し、到着時のプレイヤーの向きも指定できます。
 
 ```text
-end <Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
-end <Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
-end <Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs]
+end <Action> <ProviderOrLocation> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
+end <Action> <LocationName> <X> <Y> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
+end <Action> <LocationName> <UniqueKey> [FacingDirection] [AudioCue] [RepeatCount] [IntervalMs] [BlackoutDurationMs] [AudioStartDelayMs] [StopMusic]
 ```
 
 `<Action>` は `TsCoreWarp`、`TsCoreMagicWarp`、`TsCoreMagicWarp_Simple` のいずれかです。引数は通常の [Warp Action](ModderGuide_WarpServices.md#warp-actions) と同じで、Warp Providerや `TsCoreWarpPoint` も使用できます。任意引数は位置で判定されるため、後ろの引数を指定する場合はそれ以前の任意引数も指定してください。
@@ -70,6 +70,8 @@ end TsCoreWarp Farmhouse MyRoomEntrance Left
 - 指定した暗転時間も含め、移動先への遷移中は画面を暗転させます。元のマップのBGMが一瞬再開することを防ぎ、移動先では通常のBGM処理に引き継ぎます。
 - イベントをスキップして通常終了処理へ進んだ場合も、末尾の独自 `end` コマンドを参照してWarpを実行します。必ず末尾に記述してください。他のバニラのスキップ・終了処理を置き換えるものではありません。
 - バニラの `end` コマンドの拡張であり、イベント途中で実行する独立したWarpコマンドではありません。通常のTile Action・Touch Actionの仕様は変わりません。
+
+v2.1.8の `StopMusic` は末尾に指定可能ですが、イベント終了Warpは従来から専用BGM停止処理を使用するため、指定する必要はありません。
 
 <a id="tscore-event-zoom"></a>
 

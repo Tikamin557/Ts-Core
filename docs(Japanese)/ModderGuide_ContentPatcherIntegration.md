@@ -134,6 +134,14 @@ tscore_i18n_cp_reload YourName.MyContentPack
 
 翻訳の読み込みエラーやSMAPIの内部APIが利用できない場合は警告を出力し、パックの再読み込みを中止します。この開発用コマンドはSMAPIの非公開実装に依存するため、将来のSMAPIでの互換性は保証されません。最終テストではゲームの再起動を推奨します。
 
+#### 短縮コマンド（v2.1.8）
+
+```text
+tsRLD YourName.MyContentPack
+```
+
+翻訳の再読み込みを含め `tscore_i18n_cp_reload` と同じ動作です。従来のコマンドも使用でき、[ショートカットパネル](ModderGuide_ShortcutPanel.md)にも登録できます。
+
 <a id="what-is-reloaded"></a>
 
 ## 再読み込みされる内容
@@ -534,6 +542,7 @@ TsCore/CustomObjectSpawns
 TsCore/CustomObjectDrops
 TsCore/IgnoreMissingLocationWarnings
 TsCore/CustomFishAreas
+TsCore/MapTilesheetOverrides
 ```
 
 これらのAssetを編集するContent Patcher Content Packを開発する場合は、変更後に次を使用します:
@@ -553,6 +562,8 @@ tscore_cp_reload <ContentPackId>
 `TsCore/IgnoreMissingLocationWarnings`（v2.1.2）は明示的に登録した廃止済みLocationの警告をTRACEに変更します。詳細は [Other Features](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings) を参照してください。
 
 `TsCore/CustomFishAreas`（v2.1.6）は通常・一時イベントマップに魚・装飾品の描画領域を定義します。詳細は [Custom Fish Areas](ModderGuide_CustomFishAreas.md) を参照してください。
+
+`TsCore/MapTilesheetOverrides`（v2.1.8）はLocation単位のタイルシート画像差し替えを定義します。[専用ガイド](ModderGuide_MapTilesheetOverrides.md)を参照してください。
 
 `TsCoreTimeChanged` は専用Data Assetではなく通常の `Data/TriggerActions` に登録して使用するTriggerです。詳細は [Other Features](ModderGuide_OtherFeatures.md#tscoretimechanged) を参照してください。
 
