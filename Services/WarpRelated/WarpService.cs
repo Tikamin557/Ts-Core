@@ -392,30 +392,33 @@ namespace Ts_Core.Services.WarpRelated
         /// </summary>
         private static bool IsFestivalEntryTooEarly(string location)
         {
-            // 通常の祭り会場以外や強制イベントの移動は制限しない。
+            // 強制イベントの移動は制限しない。
             // Hospitalからの移動は、バニラがBusStopへ変更するため対象外とする。
-            if (Game1.weatherIcon != 1
-                || !string.Equals(location, Game1.whereIsTodaysFest, StringComparison.Ordinal)
-                || Game1.warpingForForcedRemoteEvent
-                || Game1.currentLocation?.Name == "Hospital")
+            if (Game1.warpingForForcedRemoteEvent
+                || Game1.currentLocation?.Name == "Hospital"
+                || !Utility.isFestivalDay())
             {
                 return false;
             }
 
-            // Content Patcher等による開始時刻の変更にも対応する。
+            // whereIsTodaysFestは日付更新時にnullになり、最初の10分経過時に設定される。
+            // weatherIconも更新前の場合があるため、当日の祭りデータから会場と時刻を直接取得する。
+            // Content Patcher等による会場・開始時刻の変更にも対応する。
             string festival = $"{Game1.currentSeason}{Game1.dayOfMonth}";
             if (!Event.tryToLoadFestivalData(
                     festival,
                     out _,
                     out _,
-                    out _,
+                    out string festivalLocation,
                     out int startTime,
                     out int endTime))
             {
                 return false;
             }
 
-            return Game1.timeOfDay < startTime && Game1.timeOfDay <= endTime;
+            return string.Equals(location, festivalLocation, StringComparison.Ordinal)
+                && Game1.timeOfDay < startTime
+                && Game1.timeOfDay <= endTime;
         }
 
         //----------------------------------------
