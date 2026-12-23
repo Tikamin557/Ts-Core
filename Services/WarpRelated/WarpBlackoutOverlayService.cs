@@ -38,6 +38,8 @@ namespace Ts_Core.Services.WarpRelated
             public int FadeOutDurationMs = DefaultFadeDurationMs;
             public Action? OnShown;
             public Action? OnHidden;
+            public LocationRequest? ArrivalRequest;
+            public Event? ArrivalEvent;
         }
 
         private static readonly PerScreen<OverlayState> States =
@@ -55,6 +57,8 @@ namespace Ts_Core.Services.WarpRelated
         {
             helper.Events.GameLoop.UpdateTicked +=
                 OnUpdateTicked;
+            helper.Events.GameLoop.ReturnedToTitle +=
+                (_, _) => States.ResetAllScreens();
         }
 
         /// <summary>
@@ -78,6 +82,94 @@ namespace Ts_Core.Services.WarpRelated
         }
 
         internal static void EndEventCover() => States.Value.EventCoverTicks = 0;
+
+        //----------------------------------------
+        // 移動先イベントへの暗転の引き継ぎ
+        //----------------------------------------
+
+        /// <summary>
+        /// TsCoreのWarp要求と、その移動先で新たに開始されたイベントを記録します。
+        /// バニラWarpや既に実行中のイベントには適用しません。
+        /// </summary>
+        internal static void TrackArrivalEvent(LocationRequest request)
+        {
+            OverlayState state = States.Value;
+            Event? previousEvent = Game1.eventUp ? Game1.CurrentEvent : null;
+            state.ArrivalRequest = request;
+            state.ArrivalEvent = null;
+
+            request.OnWarp += () =>
+            {
+                if (!ReferenceEquals(state.ArrivalRequest, request))
+                    return;
+
+                state.ArrivalRequest = null;
+
+                // resetForPlayerEntry内のcheckForEventsはOnWarpより先に実行される。
+                if (Game1.eventUp && Game1.CurrentEvent is Event arrivalEvent
+                    && !ReferenceEquals(previousEvent, arrivalEvent))
+                {
+                    state.ArrivalEvent = arrivalEvent;
+                }
+            };
+        }
+
+        /// <summary>
+        /// Warpが開始されなかった場合に、対象の移動先イベント記録を解除します。
+        /// </summary>
+        internal static void CancelArrivalTracking(LocationRequest request)
+        {
+            OverlayState state = States.Value;
+            if (!ReferenceEquals(state.ArrivalRequest, request))
+                return;
+
+            state.ArrivalRequest = null;
+            state.ArrivalEvent = null;
+        }
+
+        /// <summary>
+        /// 移動先イベントの初回更新直前に、Warp用のバニラ暗転だけを解除します。
+        /// OnWarpではまだScreenFade.UpdateFadeの途中である場合があるため、
+        /// Warp要求が完了してから解除し、イベント独自のFadeは変更しません。
+        /// </summary>
+        internal static void BeforeArrivalEventUpdate(Event currentEvent)
+        {
+            OverlayState state = States.Value;
+            if (!ReferenceEquals(state.ArrivalEvent, currentEvent))
+                return;
+
+            if (Game1.locationRequest != null)
+                return;
+
+            // 同じイベントへの処理は一度限りとし、後続のFadeコマンドに干渉しない。
+            state.ArrivalEvent = null;
+
+            if (!Game1.eventUp || !ReferenceEquals(Game1.CurrentEvent, currentEvent)
+                || currentEvent.CurrentCommand != 0
+                || Game1.eventOver || Game1.newDay || Game1.killScreen
+                || Game1.globalFade || Game1.nonWarpFade || !Game1.fadeToBlack)
+            {
+                return;
+            }
+
+            Game1.fadeToBlackAlpha = 0f;
+            Game1.fadeIn = false;
+            Game1.fadeToBlack = false;
+        }
+
+        /// <summary>
+        /// 移動先イベントへ制御を引き継ぐ際、TsCore独自のWarp暗転だけを直ちに終了します。
+        /// 通常のペアになっている操作再開コールバックは実行しません。
+        /// </summary>
+        internal static void ClearWarpOverlay()
+        {
+            OverlayState state = States.Value;
+            state.Alpha = 0f;
+            state.TargetAlpha = 0f;
+            state.IsActive = false;
+            state.OnShown = null;
+            state.OnHidden = null;
+        }
 
         //----------------------------------------
         // 表示

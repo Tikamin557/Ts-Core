@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Menus;
 using Ts_Core.Services.EventRelated;
 
 namespace Ts_Core.Services.WarpRelated
@@ -382,6 +383,42 @@ namespace Ts_Core.Services.WarpRelated
         }
 
         //----------------------------------------
+        // 祭りの入場制限
+        //----------------------------------------
+
+        /// <summary>
+        /// SDVのwarpFarmerと同じ祭りの入場開始時刻を、Warp演出の前に確認します。
+        /// 開始時刻は当日の祭りデータから取得し、特別な移動処理はバニラに任せます。
+        /// </summary>
+        private static bool IsFestivalEntryTooEarly(string location)
+        {
+            // 通常の祭り会場以外や強制イベントの移動は制限しない。
+            // Hospitalからの移動は、バニラがBusStopへ変更するため対象外とする。
+            if (Game1.weatherIcon != 1
+                || !string.Equals(location, Game1.whereIsTodaysFest, StringComparison.Ordinal)
+                || Game1.warpingForForcedRemoteEvent
+                || Game1.currentLocation?.Name == "Hospital")
+            {
+                return false;
+            }
+
+            // Content Patcher等による開始時刻の変更にも対応する。
+            string festival = $"{Game1.currentSeason}{Game1.dayOfMonth}";
+            if (!Event.tryToLoadFestivalData(
+                    festival,
+                    out _,
+                    out _,
+                    out _,
+                    out int startTime,
+                    out int endTime))
+            {
+                return false;
+            }
+
+            return Game1.timeOfDay < startTime && Game1.timeOfDay <= endTime;
+        }
+
+        //----------------------------------------
         // 内部Warp
         //----------------------------------------
 
@@ -441,6 +478,23 @@ namespace Ts_Core.Services.WarpRelated
             // イベント終了専用の暗転は、指定された暗転時間も含めて維持する。
             bool eventCover = WarpBlackoutOverlayService.IsEventWarpDispatch
                 && WarpBlackoutOverlayService.HasEventCover;
+            // 入場できない場合は、BGM停止・SE・魔法演出・暗転を開始しない。
+            // 既にイベント終了時の暗転がある場合のみ解除してから案内を表示する。
+            if (IsFestivalEntryTooEarly(location))
+            {
+                if (eventCover)
+                {
+                    WarpBlackoutOverlayService.EndEventCover();
+                    EventWarpService.ReleaseMapMusic(restoreCurrentLocation: true);
+                }
+
+                // バニラの入場拒否と同じ位置復元・ローカライズ済みメッセージを使用する。
+                player.Position = player.lastPosition;
+                Game1.drawObjectDialogue(
+                    Game1.content.LoadString("Strings\\StringsFromCSFiles:Game1.cs.2973"));
+                return;
+            }
+
             if (eventCover)
                 WarpBlackoutOverlayService.ExtendEventCover(blackoutDuration);
 
@@ -465,6 +519,11 @@ namespace Ts_Core.Services.WarpRelated
             // Warp中はGame1側の操作入力も停止する。
             bool previousFreezeControls =
                 Game1.freezeControls;
+
+            // Warpが開始されなかった場合に、独自演出による変更だけを元に戻す。
+            bool previousCanMove = player.CanMove;
+            bool previousDisplayFarmer = Game1.displayFarmer;
+            bool transitionReleased = false;
 
             // バニラのフェードを使用する場合は、操作停止・再開もゲーム側に任せる。
             if (!useVanillaFade)
@@ -519,8 +578,55 @@ namespace Ts_Core.Services.WarpRelated
             // Warp要求とBGM制御の引き継ぎ
             //----------------------------------------
 
+            // 祭りの入場制限等でWarp要求が登録されなかった場合は、
+            // 完了通知を待たずに暗転を解除し、バニラの案内や確認画面を表示する。
+            void ReleaseUnstartedWarp(LocationRequest request, bool deferred)
+            {
+                if (transitionReleased)
+                    return;
+
+                transitionReleased = true;
+
+                if (!deferred)
+                    WarpBlackoutOverlayService.CancelArrivalTracking(request);
+
+                if (!useVanillaFade)
+                {
+                    WarpBlackoutOverlayService.ClearWarpOverlay();
+                    Game1.freezeControls = previousFreezeControls;
+
+                    if (!Game1.eventUp)
+                    {
+                        Game1.displayFarmer = previousDisplayFarmer;
+
+                        // メッセージ表示中の操作停止はゲーム側に任せる。
+                        // ReadyCheckDialogは移動を保留するだけなので、独自の操作停止は解除する。
+                        if (!Game1.dialogueUp
+                            && (Game1.activeClickableMenu == null || deferred))
+                        {
+                            player.CanMove = previousCanMove;
+                        }
+                    }
+                }
+
+                if (eventCover)
+                {
+                    WarpBlackoutOverlayService.EndEventCover();
+                    EventWarpService.ReleaseMapMusic(restoreCurrentLocation: true);
+                }
+
+                if (musicState != null)
+                    EventWarpService.ReleaseWarpMusic(musicState, restoreCurrentLocation: true);
+            }
+
             void DispatchWarp(LocationRequest request)
             {
+                bool warpCompleted = false;
+                request.OnWarp += () => warpCompleted = true;
+
+                // 移動先で新しいイベントが始まる場合は、Warpの暗転をイベントに引き継がない。
+                WarpBlackoutOverlayService.TrackArrivalEvent(request);
+
                 if (eventCover)
                     EventWarpService.PrepareDestinationMusic(request);
 
@@ -537,9 +643,21 @@ namespace Ts_Core.Services.WarpRelated
                 }
                 catch
                 {
-                    if (musicState != null)
+                    if (!warpCompleted)
+                        ReleaseUnstartedWarp(request, deferred: false);
+                    else if (musicState != null)
                         EventWarpService.ReleaseWarpMusic(musicState, restoreCurrentLocation: true);
                     throw;
+                }
+
+                // SDVは祭りの開始前に入場を拒否した場合、locationRequestを設定せずに戻る。
+                // マルチプレイでは祭りの参加確認を表示してからWarpを開始する場合もある。
+                // 同期的に完了したWarpは、完了通知で正常処理済みなので対象外とする。
+                if (!warpCompleted && Game1.locationRequest == null)
+                {
+                    ReleaseUnstartedWarp(
+                        request,
+                        deferred: Game1.activeClickableMenu is ReadyCheckDialog);
                 }
             }
 
@@ -551,7 +669,11 @@ namespace Ts_Core.Services.WarpRelated
             {
                 LocationRequest request = Game1.getLocationRequest(location);
                 if (eventCover)
-                    request.OnWarp += WarpBlackoutOverlayService.EndEventCover;
+                    request.OnWarp += () =>
+                    {
+                        if (!transitionReleased)
+                            WarpBlackoutOverlayService.EndEventCover();
+                    };
 
                 DispatchWarp(request);
 
@@ -578,8 +700,23 @@ namespace Ts_Core.Services.WarpRelated
 
                 locationRequest.OnWarp += () =>
                 {
+                    // 参加確認後のWarpはバニラのフェードに任せる。
+                    // 既に終了した独自暗転や操作状態を再び変更しない。
+                    if (transitionReleased)
+                        return;
+
                     if (eventCover)
                         WarpBlackoutOverlayService.EndEventCover();
+
+                    // 移動先の初期化中にイベントが始まることがある。
+                    // Warpの独自暗転と操作停止だけを終了し、イベント側の表示・操作状態を維持する。
+                    if (Game1.eventUp && Game1.CurrentEvent != null)
+                    {
+                        WarpBlackoutOverlayService.ClearWarpOverlay();
+                        Game1.freezeControls = previousFreezeControls;
+                        return;
+                    }
+
                     //----------------------------------------
                     // プレイヤー再表示
                     //----------------------------------------
@@ -597,10 +734,16 @@ namespace Ts_Core.Services.WarpRelated
                             // 操作再開
                             //----------------------------------------
 
-                            Game1.screenGlow = false;
                             Game1.freezeControls =
                                 previousFreezeControls;
-                            player.CanMove = true;
+
+                            // 暗転解除中に別のイベントが開始された場合も、
+                            // イベントの操作制限や画面演出を上書きしない。
+                            if (!Game1.eventUp)
+                            {
+                                Game1.screenGlow = false;
+                                player.CanMove = true;
+                            }
                         });
                 };
 

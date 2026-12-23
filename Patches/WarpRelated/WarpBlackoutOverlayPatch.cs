@@ -31,6 +31,34 @@ namespace Ts_Core.Patches
                 new HarmonyMethod(
                     typeof(WarpBlackoutOverlayPatch),
                     nameof(AfterDraw)));
+
+            // 移動先イベントの初回更新前にWarp用フェードを解除する。
+            harmony.Patch(
+                original:
+                AccessTools.Method(
+                    typeof(Event),
+                    nameof(Event.Update),
+                    new[]
+                    {
+                        typeof(GameLocation),
+                        typeof(GameTime)
+                    }),
+                prefix:
+                new HarmonyMethod(
+                    typeof(WarpBlackoutOverlayPatch),
+                    nameof(BeforeEventUpdate))
+                {
+                    priority = Priority.First
+                });
+        }
+
+        //----------------------------------------
+        // イベント更新前
+        //----------------------------------------
+
+        private static void BeforeEventUpdate(Event __instance)
+        {
+            WarpBlackoutOverlayService.BeforeArrivalEventUpdate(__instance);
         }
 
         //----------------------------------------
