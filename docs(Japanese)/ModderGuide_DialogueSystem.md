@@ -57,6 +57,8 @@ Cueの再生を設定できます。
 
 C#コードは必要ありません。
 
+通常のNPC会話には、v2.2.2で追加された別の表示機能 [TsCoreCompactDialogue](#tscorecompactdialogue) も使用できます。
+
 ------------------------------------------------------------------------
 
 ## 目次
@@ -79,6 +81,7 @@ C#コードは必要ありません。
 -   [RandomActions](#randomactions)
 -   [Duration](#duration)
 -   [Multi-page Dialogue](#multi-page-dialogue)
+-   [TsCoreCompactDialogue（NPC会話）](#tscorecompactdialogue)
 -   [Complete Example](#complete-example)
 -   [Debugging](#debugging)
 -   [Reloading Content Patcher Content
@@ -1457,6 +1460,65 @@ Page 3
 > **注意:** この `#` Page Separatorは通常のText
 > Dialogueに適用されます。`Responses` を持つQuestion Dialogueでは `Text`
 > を質問Promptとして使用し、同じMulti-page動作は使用しません。
+
+------------------------------------------------------------------------
+
+## TsCoreCompactDialogue
+
+v2.2.2から、特殊タグ `%TsCoreCompactDialogue%` を使用して通常のNPC会話のページを、バニラのMessageのような小さなウィンドウで表示できます。
+
+対象はNPCの会話テキスト（例：`Characters/Dialogue/<NPC>`）です。`TsCore/Dialogues` に登録するMap用のカスタムDialogueの `Text` へ指定する機能ではありません。Map用Dialogueは従来からゲームのMessageや質問の表示処理を使用しています。
+
+### 書式
+
+次のタグを、コンパクト表示したい会話ページのテキストの先頭に記述します（大文字・小文字を区別します）。
+
+```text
+%TsCoreCompactDialogue%NPCは静かに鼻歌を歌っている。
+```
+
+別途 `%` を追加する必要はありません。T's Coreがこのタグを取り除き、内部でバニラのポートレート非表示指定へ置き換えます。PC版では、コンパクト表示が可能なページは以下のように表示されます。
+
+- NPCのポートレートと名前を表示しません。
+- バニラのMessageと同じサイズ計算を使用し、画面内に収まるようテキストに合わせてウィンドウサイズを調整します。
+- 文字送りを行わず、テキストを即座に全文表示します。
+
+変更するのは表示方法のみで、NPC会話を別のMessageに置き換えたり、会話のページ送りや終了処理を変更したりするものではありません。
+
+### 通常会話とコンパクト表示を組み合わせる
+
+バニラのNPC会話のページ区切り `#$b#` を使用して、同じ会話内で次のページへ進めます。コンパクト表示したい **各ページの先頭** にタグを指定してください。タグのないページでは、従来のレイアウト・ポートレート・文字送りに戻ります。
+
+```text
+こんにちは！#$b#%TsCoreCompactDialogue%NPCは微笑んでいる。#$b#%TsCoreCompactDialogue%NPCは手を振っている。#$b#またね！
+```
+
+最初と最後のページは通常のNPC会話、中間の2ページはコンパクト表示になります。先頭・末尾のページや、1ページだけの会話にも指定できます。
+
+### Content Patcherでの設定例
+
+既存NPCのDialogueに対して `EditData` Patchを追加します。`YourNPC` はNPCの内部名に置き換え、DialogueのKeyは用途に合わせて変更してください。
+
+```json
+{
+  "Action": "EditData",
+  "Target": "Characters/Dialogue/YourNPC",
+  "Entries": {
+    "Mon": "こんにちは！#$b#%TsCoreCompactDialogue%NPCは微笑んでいる。#$b#またね！",
+    "Tue": "%TsCoreCompactDialogue%NPCは静かに鼻歌を歌っている。"
+  }
+}
+```
+
+既存の会話コマンドや置換文字はバニラの解析処理に任せます。i18nを使用して会話テキストを翻訳する場合は、各言語でこのタグや会話の区切りを維持してください。
+
+### 制限事項
+
+- 対応するのは1ページに収まる通常のNPC会話テキストです。選択肢を含む質問、自動分割された長文（最後の断片も含む）、画面内に収まらないテキストは通常の会話レイアウトになります。コンパクト表示用の文章は短くすることをおすすめします。
+- T's Coreのタグを指定していないバニラの `%` によるポートレート非表示の会話は、コンパクト表示にはなりません。
+- コンパクトなレイアウトと文字送りなしの表示はPC版向けです。Androidでは会話解析のPatchが適用可能な場合にタグをバニラのポートレート非表示指定へ置き換えますが、コンパクトなレイアウトは適用しません。他の非対応環境でも通常のポートレート非表示会話となる場合があります。
+
+このタグを使用するContent PackではT's Core v2.2.2以降を必須とし、依存関係に `"MinimumVersion": "2.2.2"` を指定してください。
 
 ------------------------------------------------------------------------
 

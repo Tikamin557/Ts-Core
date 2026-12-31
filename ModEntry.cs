@@ -11,6 +11,7 @@ using Ts_Core.Interfaces;
 using Ts_Core.Models;
 using Ts_Core.Patches;
 using Ts_Core.Patches.BigCraftableRelated;
+using Ts_Core.Patches.DialogueRelated;
 using Ts_Core.Patches.ObjectRelated;
 using Ts_Core.Providers;
 using Ts_Core.Services;
@@ -33,6 +34,7 @@ using Ts_Core.Services.MapRelated.TsCoreAllowHorseWarp;
 using Ts_Core.Services.MapRelated.TsCoreAlwaysFront;
 using Ts_Core.Services.MapRelated.TsCoreAmbientLight;
 using Ts_Core.Services.MapRelated.TsCoreDecoratableCellar;
+using Ts_Core.Services.MapRelated.TsCoreDynamicMusic;
 using Ts_Core.Services.MapRelated.TsCoreFootstepSounds;
 using Ts_Core.Services.MapRelated.TsCoreGreenhouse;
 using Ts_Core.Services.MapRelated.TsCoreLoopMusic;
@@ -224,6 +226,9 @@ namespace Ts_Core
             // マップ指定BGMの繰り返し再生
             TsCoreLoopMusicService.Initialize(helper, Monitor, harmony);
 
+            // 時刻変化によるマップBGMの再選択
+            TsCoreDynamicMusicService.Initialize(helper, Monitor);
+
             // 馬に乗ったまま対象の屋内マップへワープ
             TsCoreAllowHorseWarpPatch.Apply(harmony, Monitor);
 
@@ -253,6 +258,9 @@ namespace Ts_Core
                 harmony,
                 helper,
                 Monitor);
+
+            // NPC会話のコンパクトメッセージ表示
+            CompactDialoguePatch.Apply(harmony, Monitor);
 
             // Buildingから開始されたDialogueの
             // 操作元Buildingを追跡

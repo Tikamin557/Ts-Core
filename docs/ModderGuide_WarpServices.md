@@ -49,6 +49,7 @@ This guide explains how to use Warp Actions, register custom Warp Providers, and
 
 - [Warp Actions](#warp-actions)
 - [Tile Property Warp](#tile-property-warp)
+- [Festival entry and arrival events (v2.2.0)](#warp-festival-and-arrival-events)
 - [Warp Providers](#warp-providers)
 - [Content Pack Setup](#content-pack-setup)
 - [Registering Warp Providers](#registering-warp-providers)
@@ -419,6 +420,24 @@ For example, to specify only a custom blackout duration while keeping the other 
 ```text
 TsCoreMagicWarp FarmHouseFront Auto wand 1 100 500
 ```
+
+---
+
+<a id="warp-festival-and-arrival-events"></a>
+
+## Festival entry and arrival events (v2.2.0)
+
+T's Core's Warp Actions respect the game's festival admission rules. When the destination is the day's festival location and its admission start time has not been reached:
+
+- The warp is cancelled **before** starting any custom blackout, magic effects, audio cues or `StopMusic` effect.
+- The game displays its normal localized festival-not-ready message, and the player remains in the source location.
+- The festival location and start time are read from the current festival data, including changes made by Content Patcher. This check also works before the first in-game time change of the day.
+
+Forced remote event warps and the game's special Hospital exit handling are left to the vanilla game. Festival participation confirmations in multiplayer also retain normal game handling; T's Core releases its own transition if the warp is deferred.
+
+If a warp starts a new event at the destination, T's Core releases the warp-specific blackout and hands control to that event without overriding its own fade commands or movement restrictions. If the game refuses or defers a warp without starting it, the warp-specific blackout and music suppression are also released so that the game's message or confirmation can be shown.
+
+No new action arguments or Content Pack settings are required. These fixes apply automatically to all three T's Core Warp Actions, including event-ending warps. They do not bypass festival admission restrictions.
 
 ---
 

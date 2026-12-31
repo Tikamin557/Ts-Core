@@ -48,6 +48,8 @@ A Dialogue can display text, provide player responses with GSQ-based visibility,
 
 No C# code is required.
 
+For normal NPC conversations, v2.2.2 also provides the separate [TsCoreCompactDialogue](#tscorecompactdialogue) presentation tag.
+
 ---
 
 ## Contents
@@ -71,6 +73,7 @@ No C# code is required.
 - [RandomActions](#randomactions)
 - [Duration](#duration)
 - [Multi-page Dialogue](#multi-page-dialogue)
+- [TsCoreCompactDialogue (NPC dialogue)](#tscorecompactdialogue)
 - [Complete Example](#complete-example)
 - [Debugging](#debugging)
 - [Reloading Content Patcher Content Packs](#reloading-content-patcher-content-packs)
@@ -1321,6 +1324,65 @@ Page 3
 `AfterActions`, if specified, run after the entire Dialogue is closed.
 
 > **Note:** This `#` page separator applies to normal text Dialogues. A question Dialogue with `Responses` uses its `Text` as the question prompt and does not use the same multi-page behavior.
+
+---
+
+## TsCoreCompactDialogue
+
+Starting in v2.2.2, the special tag `%TsCoreCompactDialogue%` allows normal NPC dialogue pages to be displayed like a small vanilla Message box.
+
+This feature applies to NPC dialogue strings (for example, `Characters/Dialogue/<NPC>`), not the `Text` property of T's Core's map dialogues registered in `TsCore/Dialogues`. Those map dialogues already use the game's normal message/question display.
+
+### Syntax
+
+Place the following case-sensitive tag at the beginning of a dialogue page, before its text:
+
+```text
+%TsCoreCompactDialogue%The NPC hums quietly.
+```
+
+No extra `%` is necessary. T's Core removes its tag and uses the game's normal portraitless dialogue marker internally. On PC, an eligible page:
+
+- hides the NPC portrait and speaker name;
+- uses the vanilla Message-style size calculation, fitting the text within the available UI viewport;
+- displays the text immediately, without the typing animation.
+
+This changes presentation only. It does not turn the NPC dialogue into a separate object dialogue or replace its normal progression and completion.
+
+### Mixing normal and compact pages
+
+Use the normal NPC dialogue separator `#$b#` to advance to another page in the same conversation. Add the tag to **each** page that should be compact; unmarked pages retain their normal layout, portraits, and typing behavior.
+
+```text
+Hello!#$b#%TsCoreCompactDialogue%The NPC smiles.#$b#%TsCoreCompactDialogue%The NPC waves.#$b#See you later!
+```
+
+The first and last pages are normal NPC dialogue, and the two middle pages use compact presentation. A compact page can also be the first, last, or only page of a conversation.
+
+### Content Patcher example
+
+Add an `EditData` patch for an existing NPC. Replace `YourNPC` with the NPC's internal name and choose the appropriate dialogue keys.
+
+```json
+{
+  "Action": "EditData",
+  "Target": "Characters/Dialogue/YourNPC",
+  "Entries": {
+    "Mon": "Hello!#$b#%TsCoreCompactDialogue%The NPC smiles.#$b#See you later!",
+    "Tue": "%TsCoreCompactDialogue%The NPC hums quietly."
+  }
+}
+```
+
+The normal dialogue parser still handles the game's existing commands and replacements. If you use i18n for the text, preserve the tag and the normal dialogue separators in each translation.
+
+### Limitations
+
+- Compact sizing is supported for ordinary NPC text pages that fit on one dialogue page. Questions with response options, automatically split long text (including its last fragment), or text that cannot be fitted within the viewport keep the normal dialogue layout. Keep compact messages short.
+- An ordinary vanilla `%` portraitless dialogue without the T's Core tag does not use the compact layout.
+- Compact layout and instant text are implemented for PC. On Android, when the dialogue parser patch is available, the tag is converted to the vanilla portraitless marker, but the compact layout is not applied. Unsupported dialogue layouts on other environments may also fall back to normal portraitless dialogue.
+
+Content Packs using this tag should require T's Core v2.2.2 or later (`"MinimumVersion": "2.2.2"`).
 
 ---
 

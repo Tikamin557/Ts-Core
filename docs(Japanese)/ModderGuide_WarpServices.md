@@ -56,6 +56,7 @@ Packへの組み込み方法を説明します。
 
 -   [Warp Actions](#warp-actions)
 -   [Tile Property Warp](#tile-property-warp)
+-   [祭りの入場制限と移動先イベント（v2.2.0）](#warp-festival-and-arrival-events)
 -   [Warp Providers](#warp-providers)
 -   [Content Packのセットアップ](#content-pack-setup)
 -   [Warp Providerの登録](#registering-warp-providers)
@@ -464,6 +465,24 @@ TsCoreMagicWarp FarmHouseFront Auto wand 1 100 500 0 StopMusic
 ``` text
 TsCoreMagicWarp FarmHouseFront Auto wand 1 100 500
 ```
+
+------------------------------------------------------------------------
+
+<a id="warp-festival-and-arrival-events"></a>
+
+## 祭りの入場制限と移動先イベント（v2.2.0）
+
+T's CoreのWarp Actionでもゲームの祭りの入場制限を尊重します。移動先が当日の祭りの会場で、入場開始時刻に達していない場合は以下の動作になります。
+
+- 暗転、魔法演出、Audio Cueの再生、`StopMusic` によるBGM停止などを開始する **前に** Warpを中止します。
+- バニラの翻訳済みの祭り準備中Messageを表示し、プレイヤーは移動元のLocationに留まります。
+- 会場と開始時刻は当日の祭りデータから取得するため、Content Patcherによる変更にも対応します。その日の最初の時刻変更より前でも判定できます。
+
+強制発生する遠隔イベントのWarpやHospitalからの特殊な移動処理はバニラに任せます。マルチプレイ時の祭り参加確認もゲームの通常処理を維持し、Warpが保留された場合はT's Core独自の画面移行を解除します。
+
+移動先で新しいイベントが開始された場合は、Warp用の暗転を解除してイベントへ制御を引き継ぎます。イベント独自のFadeコマンドや操作制限を上書きしません。また、ゲーム側でWarpが拒否・保留された場合にもWarp用の暗転とBGM再開抑制を解除し、ゲームのMessageや参加確認画面を表示できるようにします。
+
+Actionの引数やContent Packの設定を追加・変更する必要はありません。3種類のT's Core Warp Action（イベント終了Warpを含む）に自動的に適用される修正です。祭りの入場制限を無視する機能ではありません。
 
 ------------------------------------------------------------------------
 

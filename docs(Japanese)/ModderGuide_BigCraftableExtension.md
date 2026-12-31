@@ -96,6 +96,7 @@ C#コードは必要ありません。
 -   [Normal Light](#normal-light)
 -   [Texture Priority](#texture-priority)
 -   [Complete Example](#complete-example)
+-   [Ultra Smoothとの互換性](#ultra-smooth-compatibility)
 -   [Notes](#notes)
 
 ------------------------------------------------------------------------
@@ -1864,6 +1865,18 @@ Textureを読み込みます:
 > も含めていますが、`ActionFrames`
 > を指定している間は効果がありません。Action Animationの継続時間は
 > `ActionFrameDurationMs` によって決まります。
+
+------------------------------------------------------------------------
+
+<a id="ultra-smooth-compatibility"></a>
+
+## Ultra Smoothとの互換性
+
+T's Coreは拡張BigCraftableのTexture Widthを考慮して描画範囲外判定（カリング）を調整し、基準位置が画面左端の外側にある場合にも、テクスチャの見えている部分が早期に非表示とならないようにします。
+
+v2.2.1では、Ultra Smoothの旧Object描画ループに加え、Ultra Smooth 2.9.22で使用される新しいObject単位のカリング処理にも対応しました。旧描画ループが存在しない場合はバニラ側のカリングPatchも維持します。
+
+Content Packの追加設定は不要で、既存の `TextureSize` 定義を使用します。今後Ultra Smoothの内部処理が変更された場合には互換性の警告が表示され、幅の広い拡張テクスチャが画面端で早期に非表示になる可能性があります。
 
 ------------------------------------------------------------------------
 

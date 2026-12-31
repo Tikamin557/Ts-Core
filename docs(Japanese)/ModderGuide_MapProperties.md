@@ -65,6 +65,7 @@ Propertyについて説明します。
 -   [TsCoreFootstepSound](#tscorefootstepsound)
 -   [TsCorePlayerLight](#tscoreplayerlight)
 -   [TsCoreLoopMusic](#tscoreloopmusic)
+-   [TsCoreDynamicMusic](#tscoredynamicmusic)
 -   [TsCoreNoFurniture](#tscorenofurniture)
 -   [TsCorePreventDebrisSinking](#tscorepreventdebrissinking)
 -   [Transfer Chests](ModderGuide_TransferChests.md)
@@ -1003,6 +1004,71 @@ TsCoreLoopMusic = Example.Mod_CaveMusic
 ```
 
 登録済みBGMのAudioCueを指定し、曲が終了するたびに同じ曲を再要求します。書式は `AudioCue [MusicIgnoredInRain]` で、末尾に `true` または `false` を指定できます（省略時false）。例：`TsCoreLoopMusic = Example.Mod_CaveMusic true` では現在地が雨天時に通常のBGM制御へ戻ります。イベント、ミニゲーム、日終了、StopMusic付きWarpを優先し、マップを離れるとループ要求を解除します。無効・未登録のCueは通常のBGM制御に戻ります。
+
+## TsCoreDynamicMusic
+
+マッププロパティ（v2.2.2）：
+
+```text
+TsCoreDynamicMusic = true
+```
+
+プレイヤーが同じLocationに滞在したまま、マップ固有のBGMをゲーム内時刻の変化に応じて切り替える機能です。タイルではなく **Map Property** として設定します。`true` または `T`（大文字・小文字不問）で有効になり、省略または `false` では従来の動作になります。
+
+### 選曲と動作
+
+- 設定されたマップへ進入すると、バニラの進入時BGM制御には介入せず、選択された曲を記録します。日開始時にもこの状態を初期化します。
+- ゲーム内時刻が変化するたびにバニラのLocation固有の選曲処理を再評価します。`Data/Locations` の `Music`（Game State Queryによる条件付き選曲、リストの順に判定）、`MusicDefault`、天候・季節の除外設定、および適用される場合は従来の `Music` Map Propertyを使用します。
+- 選択曲またはMusicContextが変化した場合にのみ再生要求を変更します。同じ曲の自然終了後に曲を再開したり、常に再生し続けたりする機能ではありません。
+- Location固有の曲が選択されず、現在地が雨天の場合はバニラの `rain` を選択します。それ以外で曲が選択されない場合は、以前の再生要求が一致していれば解除し、通常のBGM制御へ戻します。
+- 対象となるMusicContextは `Default` と `SubLocation` のみです。他のMusicContextはゲーム側に任せます。
+
+### Content Patcherでの設定例
+
+Content Packの `Changes` 配列に以下の2つのPatchを追加します。マップのアセット名、Location ID、BGMのAudio Cue IDは自分のModに合わせて変更してください。LocationとAudio Cueはあらかじめ登録されている必要があります。
+
+```json
+[
+  {
+    "Action": "EditMap",
+    "Target": "Maps/Example.Mod_CustomLocation",
+    "MapProperties": {
+      "TsCoreDynamicMusic": "true"
+    }
+  },
+  {
+    "Action": "EditData",
+    "Target": "Data/Locations",
+    "Fields": {
+      "Example.Mod_CustomLocation": {
+        "Music": [
+          {
+            "Id": "Evening",
+            "Track": "Example.Mod_EveningMusic",
+            "Condition": "TIME 1800 2600"
+          }
+        ],
+        "MusicDefault": "Example.Mod_DayMusic",
+        "MusicContext": "Default",
+        "MusicIgnoredInRain": true
+      }
+    }
+  }
+]
+```
+
+1つ目のPatchでマップの動的BGMを有効にし、2つ目でStardew Valleyの通常のLocation BGMを設定します。この例では `TIME 1800 2600` の条件を満たす時間帯に夜の曲が選択され、条件に合う曲がなければ昼の曲が選択されます。`MusicIgnoredInRain` が有効なので、雨天時はLocation固有の曲が除外されます。
+
+`TsCoreDynamicMusic` 自体に曲名や条件を指定するのではなく、ゲームの通常のBGMデータで選曲を設定します。
+
+### 他のBGM機能との併用
+
+- イベント、ミニゲーム、ミニジュークボックス、日終了処理、Warp中（`StopMusic` を含む）、他の専用MusicContextの制御を優先します。保留された再評価は、それらの制御による制限が解除されると再試行します。
+- 他の処理が設定した無関係な `SubLocation` のBGM要求は上書きしません。
+- 動的な選曲を使用したい場合は、同じマップに空でない `TsCoreLoopMusic` を設定しないでください。雨天オプションを使用している場合もループプロパティが優先されます。固定曲を繰り返す場合は `TsCoreLoopMusic`、条件によって曲を切り替える場合は `TsCoreDynamicMusic` を使用してください。
+- `TsCoreSecretWoodsMusic` が機能している場合は、対象Location独自のBGM定義ではなく、従来どおりWoodsのBGM定義が使用されます。
+
+この機能を使用するContent PackではT's Core v2.2.2以降を必須とし、依存関係に `"MinimumVersion": "2.2.2"` を指定してください。
 
 ## TsCoreNoFurniture
 

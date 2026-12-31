@@ -73,6 +73,8 @@ The last example assumes that the destination contains a tile with `TsCoreWarpPo
 
 In v2.1.8 the `StopMusic` suffix is accepted, but is unnecessary: event-ending warps already use their own music suppression.
 
+Starting in v2.2.0, the warp cover is also released if the destination cannot be entered yet due to festival admission rules. If a new event starts upon arrival, control of the screen and player is handed to that event. See [Festival entry and arrival events](ModderGuide_WarpServices.md#warp-festival-and-arrival-events).
+
 <a id="tscore-event-zoom"></a>
 
 ## TsCoreEventZoom (v2.1.6)

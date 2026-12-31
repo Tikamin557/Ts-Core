@@ -31,6 +31,7 @@ T's Core also includes optional convenience features for players, including a cu
 - Warp Actions and reusable Warp Providers
   - Event-ending warp actions with screen and music transition handling
   - Optional StopMusic during normal warp transitions
+  - Festival admission checks before warp effects, and safe transition handling when an event starts at the destination
   - Tile property-based warp destinations using `TsCoreWarpPoint`
   - Instant touch-triggered warp actions with the `TsCoreInstantTouchWarp` map property
 - Post Renovation Patch system for applying map patches after FarmHouse renovations and other runtime map changes
@@ -40,6 +41,7 @@ T's Core also includes optional convenience features for players, including a cu
   - Secret Woods visual effects and music for custom maps
   - Mounted warps into indoor maps and customizable water surface colors
   - Looping map music with rain option; indoor and tile-specific footsteps; player-following lights; tile-specific water colors; placement exceptions and debris sinking prevention
+  - Dynamic map music switching based on the game's location-specific music conditions (`TsCoreDynamicMusic`)
   - Transfer Chests for scheduled deliveries to a farmhouse
   - Seasonal terrain visuals independent of greenhouse growing conditions
   - Fruit tree growth checks that can ignore debris, and per-map fruit tree ground textures
@@ -48,8 +50,10 @@ T's Core also includes optional convenience features for players, including a cu
 - Location-specific tilesheet texture overrides (`TsCore/MapTilesheetOverrides`)
 - Building Services for adding custom settings and visual features to buildings, including HumanDoor touch entry, flooring-aware Draw Layers, building skin textures, and per-building animation timing
 - BigCraftable Extension for adding custom interactions, collision sizes, placement conditions, textures, animations, effects, lights, and other optional behavior to BigCraftables
+  - Texture culling compatibility with Ultra Smooth, including its updated rendering method in 2.9.22
 - Additional Tile Actions and Game State Queries for custom gameplay behavior and conditions
 - Dialogue System for creating data-driven dialogues with conditions, responses, actions, and dialogue chaining
+  - Compact, portrait-free NPC dialogue pages with instant text display on PC, using `%TsCoreCompactDialogue%`
 - Migration System for updating Building Type IDs and Furniture Item IDs stored in existing save data
 - Custom Furniture (`TsCore/CustomFurniture`) with TV and fish tank customization, rotation and texture variants, previews, menu labels, descriptions, and per-tile interactions
   - Compatibility with PreciseFurniture placement and Weapons on Display furniture actions and held-item positioning
@@ -108,7 +112,7 @@ The Modder Guide covers:
 - Warp Services, custom Warp Providers, tile property-based warp destinations, and Instant Touch Warp
 - [Event Commands](docs/ModderGuide_EventCommands.md), including `tsCoreChangeMapTile`, event-ending warps, `TsCoreEventZoom`, and `TsCoreMoveActors`
 - Post Renovation Patch system
-- Map Properties
+- Map Properties, including [TsCoreDynamicMusic](docs/ModderGuide_MapProperties.md#tscoredynamicmusic)
 - [Transfer Chests](docs/ModderGuide_TransferChests.md)
 - [Map Tilesheet Overrides](docs/ModderGuide_MapTilesheetOverrides.md)
 - Building Services and custom Building Providers
@@ -119,7 +123,7 @@ The Modder Guide covers:
 - [TsCoreTimeChanged](docs/ModderGuide_OtherFeatures.md#tscoretimechanged)
 - [Ignore Missing Location Warnings](docs/ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 - Ingredient-Free Recipes
-- Dialogue System
+- Dialogue System, including [TsCoreCompactDialogue](docs/ModderGuide_DialogueSystem.md#tscorecompactdialogue) for NPC dialogue
 - [Custom Furniture](docs/ModderGuide_CustomFurniture.md), including TVs, fish tanks, and appearance variants
 - [Custom Fish Areas](docs/ModderGuide_CustomFishAreas.md), including temporary event maps, exclusions, item conditions, shadow settings, and drawing layers
 - [Migration System](docs/ModderGuide_MigrationSystem.md), including furniture and fish tank migration with contents
@@ -139,6 +143,12 @@ Custom fish area definitions can be registered through `TsCore/CustomFishAreas`.
 The BigCraftable Extension system can add configurable interactions, collision sizes, placement conditions, custom textures and animations, effects, lights, wobble effects, interaction conditions, required items, and other optional behavior to BigCraftables.
 
 See the **[BigCraftable Extension Guide](docs/ModderGuide_BigCraftableExtension.md)** for details.
+
+New in v2.2.2: [TsCoreDynamicMusic](docs/ModderGuide_MapProperties.md#tscoredynamicmusic) for in-place location music switching on time changes, and [TsCoreCompactDialogue](docs/ModderGuide_DialogueSystem.md#tscorecompactdialogue) for page-by-page compact NPC dialogue on PC (portrait-free, auto-sized, instant text).
+
+New in v2.2.1: Updated [BigCraftable Extension](docs/ModderGuide_BigCraftableExtension.md#ultra-smooth-compatibility) texture culling compatibility for Ultra Smooth 2.9.22.
+
+New in v2.2.0: [Warp Services](docs/ModderGuide_WarpServices.md#warp-festival-and-arrival-events) fixes for festival admission and destination events, preventing warp blackouts from remaining active when the game refuses or defers entry or starts a new event.
 
 New in v2.1.8: [Transfer Chests](docs/ModderGuide_TransferChests.md), [Map Tilesheet Overrides](docs/ModderGuide_MapTilesheetOverrides.md), expanded [Map Properties](docs/ModderGuide_MapProperties.md), scheduled resets and weighted treasure rewards in [Custom Objects](docs/ModderGuide_CustomObjects.md), StopMusic in [Warp Services](docs/ModderGuide_WarpServices.md), console command shortcuts and the `tsRLD` reload alias.
 

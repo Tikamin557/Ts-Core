@@ -387,6 +387,14 @@ Fixed the vanilla chat box appearing too high on screen when loading a save with
 
 See [Warp Services](ModderGuide_WarpServices.md) for the normal warp fade fix and [Custom Furniture](ModderGuide_CustomFurniture.md) for PreciseFurniture compatibility.
 
+## Warp transitions and festival entry (v2.2.0)
+
+Fixed custom warps getting stuck on a black screen when a destination event starts or when festival admission prevents the warp. See [Warp Services](ModderGuide_WarpServices.md#warp-festival-and-arrival-events) for the current behavior, including early cancellation before warp effects.
+
+## Ultra Smooth compatibility (v2.2.1)
+
+Updated BigCraftable Extension texture culling compatibility for the rendering changes in Ultra Smooth 2.9.22, while retaining support for its legacy object draw loop. See [BigCraftable Extension](ModderGuide_BigCraftableExtension.md#ultra-smooth-compatibility).
+
 ## Notes
 
 T's Core Tile Actions can be used with BigCraftable Extension:

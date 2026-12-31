@@ -68,7 +68,7 @@ T's Core currently provides the following systems.
 | Location Services | Provides player location information and related features. |
 | Warp Services | Provides Warp Actions and reusable Warp Providers. |
 | Event Commands | Temporary tile changes, event-ending warp actions, event-only zoom, and simultaneous actor movement. |
-| Map Properties | Custom location behavior, including music loops, footsteps, player lights, water colors and placement controls. |
+| Map Properties | Custom location behavior, including dynamic music, music loops, footsteps, player lights, water colors and placement controls. |
 | Transfer Chests | Scheduled cargo delivery to a farmhouse. |
 | Map Tilesheet Overrides | Location-specific tilesheet image replacement. |
 | Building Services | Adds custom settings and visual features to buildings. |
@@ -80,7 +80,7 @@ T's Core currently provides the following systems.
 | Ignore Missing Location Warnings | Changes explicitly registered retired Location warnings to TRACE. |
 | Custom Triggers | `TsCoreTimeChanged` for time-change Trigger Actions. |
 | Ingredient-Free Recipes | Crafting/cooking recipes without ingredients, with configurable ingredient-area presentation. |
-| Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and other optional behavior. |
+| Dialogue System | Adds data-driven custom dialogues with conditions, responses, actions, dialogue chaining, and a separate compact NPC dialogue presentation tag. |
 | Custom Furniture | Extends `Data/Furniture` through `TsCore/CustomFurniture` with TV and fish tank features, rotation and texture variants, previews, menu labels, descriptions, and tile interactions. |
 | Custom Fish Areas | `TsCore/CustomFishAreas` renders fish and aquarium decorations on normal and temporary event maps without placing furniture, with optional drawing layer control (v2.1.7). |
 | Migration System | Migrates Building Type IDs and Furniture Item IDs, including fish tanks with contents. |
@@ -212,6 +212,7 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 - [Event Commands](ModderGuide_EventCommands.md)
 - [Warp Services](ModderGuide_WarpServices.md)
 - [Map Properties](ModderGuide_MapProperties.md)
+  - [TsCoreDynamicMusic](ModderGuide_MapProperties.md#tscoredynamicmusic)
 - [Transfer Chests](ModderGuide_TransferChests.md)
 - [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 - [Building Services](ModderGuide_BuildingServices.md)
@@ -225,6 +226,7 @@ For detailed setup, properties, examples, and usage instructions, see the indivi
 - [Ignore Missing Location Warnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 - [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 - [Dialogue System](ModderGuide_DialogueSystem.md)
+  - [TsCoreCompactDialogue](ModderGuide_DialogueSystem.md#tscorecompactdialogue)
 - [Custom Furniture](ModderGuide_CustomFurniture.md)
 - [Custom Fish Areas](ModderGuide_CustomFishAreas.md)
 - [Migration System](ModderGuide_MigrationSystem.md)
@@ -333,3 +335,26 @@ See [Map Properties](ModderGuide_MapProperties.md) and [Shortcut Panel](ModderGu
 - [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload): `tsRLD` alias for translation and pack reloading.
 
 Use `"MinimumVersion": "2.1.8"` in the T's Core dependency of Content Packs using these features.
+
+## What changed in v2.2.0
+
+- [Warp Services](ModderGuide_WarpServices.md#warp-festival-and-arrival-events): cancel warps to festival locations before admission opens, prior to starting warp effects; release warp blackout when the game denies or defers a warp or a destination event begins. No new action arguments are required.
+
+## What changed in v2.2.1
+
+- [BigCraftable Extension](ModderGuide_BigCraftableExtension.md#ultra-smooth-compatibility): updated texture culling compatibility for Ultra Smooth 2.9.22 while retaining legacy support.
+
+## What changed in v2.2.2
+
+- [TsCoreDynamicMusic](ModderGuide_MapProperties.md#tscoredynamicmusic): new map property for reevaluating location-specific background music on in-game time changes without reentering the map.
+- [TsCoreCompactDialogue](ModderGuide_DialogueSystem.md#tscorecompactdialogue): new NPC dialogue tag for compact, portrait-free Message-style pages with instant text display on PC. Normal and compact pages can be combined in a single conversation.
+
+Content Packs using either new feature should specify T's Core v2.2.2 or later in their dependency:
+
+```json
+{
+  "UniqueID": "Tikamin557.TsCore",
+  "MinimumVersion": "2.2.2",
+  "IsRequired": true
+}
+```

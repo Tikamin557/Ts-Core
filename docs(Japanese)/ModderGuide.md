@@ -76,7 +76,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Event Commands                             一時的なタイル変更、イベント終了時のWarp、イベント中のズーム倍率変更、複数アクターの一括移動。
 
-  Map Properties                             Locationに追加の動作を設定するためのカスタムMap Propertyを追加します。v2.1.8ではBGM、足音、追従ライト、水面色、設置制限などを拡張。
+  Map Properties                             Locationに追加の動作を設定するためのカスタムMap Propertyを追加します。動的BGM切り替え、ループBGM、足音、追従ライト、水面色、設置制限など。
 
   Transfer Chests                            アイテムを指定日数後に農家へ配送します。
 
@@ -99,7 +99,7 @@ Panelへ独自のActionを登録し、プレイヤーがゲーム内パネルか
 
   Ingredient-Free Recipes                   クラフト・料理の必要素材を0にし、材料欄の表示を選択。
 
-  Dialogue System                            条件、選択肢、Action、Dialogueの連結などの任意機能に対応した、データ駆動型のカスタムDialogueを追加します。
+  Dialogue System                            条件、選択肢、Action、Dialogueの連結などの任意機能に対応したデータ駆動型のカスタムDialogueと、NPC会話のコンパクト表示タグを提供します。
 
   Custom Furniture                           TV・水槽、外観・テクスチャ切り替え、プレビュー、メニューラベルなど。
 
@@ -270,6 +270,7 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 -   [Event Commands](ModderGuide_EventCommands.md)
 -   [Warp Services](ModderGuide_WarpServices.md)
 -   [Map Properties](ModderGuide_MapProperties.md)
+    -   [TsCoreDynamicMusic](ModderGuide_MapProperties.md#tscoredynamicmusic)
 -   [Transfer Chests](ModderGuide_TransferChests.md)
 -   [Map Tilesheet Overrides](ModderGuide_MapTilesheetOverrides.md)
 -   [Building Services](ModderGuide_BuildingServices.md)
@@ -281,6 +282,7 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 -   [Ignore Missing Location Warnings](ModderGuide_OtherFeatures.md#ignoremissinglocationwarnings)
 -   [Ingredient-Free Recipes](ModderGuide_IngredientFreeRecipes.md)
 -   [Dialogue System](ModderGuide_DialogueSystem.md)
+    -   [TsCoreCompactDialogue](ModderGuide_DialogueSystem.md#tscorecompactdialogue)
 -   [Custom Furniture](ModderGuide_CustomFurniture.md)
 -   [Custom Fish Areas](ModderGuide_CustomFishAreas.md)
 -   [Migration System](ModderGuide_MigrationSystem.md)
@@ -400,3 +402,26 @@ T's Coreを利用してModを開発する場合は、以下を推奨します。
 - [Content Patcher Integration](ModderGuide_ContentPatcherIntegration.md#i18n-cp-reload)：翻訳とパックの再読み込み用短縮コマンド `tsRLD`。
 
 これらの新機能を使用するContent PackではT's Coreの依存関係に `"MinimumVersion": "2.1.8"` を指定してください。
+
+## v2.2.0 の追加・変更点
+
+- [Warp Services](ModderGuide_WarpServices.md#warp-festival-and-arrival-events)：祭り会場への入場開始時刻前のWarpを演出開始前に中止します。また、Warpが拒否・保留された場合や移動先でイベントが開始された場合の暗転解除を修正しました。Actionの引数の追加・変更はありません。
+
+## v2.2.1 の追加・変更点
+
+- [BigCraftable Extension](ModderGuide_BigCraftableExtension.md#ultra-smooth-compatibility)：Ultra Smooth 2.9.22の描画範囲外判定に対応。旧描画処理への互換性も維持します。
+
+## v2.2.2 の追加・変更点
+
+- [TsCoreDynamicMusic](ModderGuide_MapProperties.md#tscoredynamicmusic)：ゲーム内時刻変更時にLocation固有のBGM選曲を再評価するMap Propertyを追加。マップへの再進入なしでBGMを切り替えられます。
+- [TsCoreCompactDialogue](ModderGuide_DialogueSystem.md#tscorecompactdialogue)：PC版でNPC会話をポートレートなし・文字送りなしのコンパクトなMessage形式で表示するタグを追加。同じ会話内で通常のページとコンパクトなページを組み合わせられます。
+
+これら2つの新機能を使用するContent PackではT's Core v2.2.2以降を必須とし、依存関係に以下のように指定してください。
+
+```json
+{
+  "UniqueID": "Tikamin557.TsCore",
+  "MinimumVersion": "2.2.2",
+  "IsRequired": true
+}
+```

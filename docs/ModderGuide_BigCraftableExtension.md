@@ -88,6 +88,7 @@ No C# code is required.
 - [Normal Light](#normal-light)
 - [Texture Priority](#texture-priority)
 - [Complete Example](#complete-example)
+- [Ultra Smooth compatibility](#ultra-smooth-compatibility)
 - [Notes](#notes)
 
 ---
@@ -1689,6 +1690,18 @@ This example:
 - displays a normal T's Core light when applicable.
 
 > **Note:** `ActionDurationMs` is included above to show the available property, but it has no effect while `ActionFrames` is specified. The Action animation duration is determined by `ActionFrameDurationMs`.
+
+---
+
+<a id="ultra-smooth-compatibility"></a>
+
+## Ultra Smooth compatibility
+
+T's Core adjusts object draw culling to account for the width of extended BigCraftable textures, so they are not discarded too early when their anchor is outside the left edge of the screen.
+
+Starting in v2.2.1, this compatibility supports both the legacy Ultra Smooth object draw loop and the newer per-object culling method used in Ultra Smooth 2.9.22. The normal game culling patch is also retained when the legacy draw loop is absent.
+
+No additional Content Pack configuration is required; existing `TextureSize` definitions are used. If a future Ultra Smooth update changes its internal culling methods, a compatibility warning may appear and wide extended textures may disappear too early near the screen edge.
 
 ---
 

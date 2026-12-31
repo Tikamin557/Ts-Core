@@ -400,6 +400,14 @@ PublicAccessTVによる追加番組がTVの番組選択メニューに表示さ�
 
 通常ワープのフェード修正については[Warp Services](ModderGuide_WarpServices.md)、PreciseFurnitureとの水槽互換性については[Custom Furniture](ModderGuide_CustomFurniture.md)を参照してください。
 
+## Warpの画面移行と祭りの入場制限（v2.2.0）
+
+移動先でイベントが開始される場合や、祭りの入場制限でWarpが実行されない場合に暗転したままになる問題を修正しました。演出開始前の入場制限の判定など、現在の動作は [Warp Services](ModderGuide_WarpServices.md#warp-festival-and-arrival-events) を参照してください。
+
+## Ultra Smoothとの互換性修正（v2.2.1）
+
+BigCraftable Extensionのテクスチャ描画範囲外判定について、Ultra Smooth 2.9.22の描画処理の変更に対応しました。旧Object描画ループにも引き続き対応します。詳細は [BigCraftable Extension](ModderGuide_BigCraftableExtension.md#ultra-smooth-compatibility) を参照してください。
+
 ## 注意事項
 
 T's CoreのTile ActionはBigCraftable Extensionで使用できます:

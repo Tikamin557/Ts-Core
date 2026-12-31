@@ -58,6 +58,7 @@ This guide explains the custom map properties currently supported by T's Core.
 - [TsCoreFootstepSound](#tscorefootstepsound)
 - [TsCorePlayerLight](#tscoreplayerlight)
 - [TsCoreLoopMusic](#tscoreloopmusic)
+- [TsCoreDynamicMusic](#tscoredynamicmusic)
 - [TsCoreNoFurniture](#tscorenofurniture)
 - [TsCorePreventDebrisSinking](#tscorepreventdebrissinking)
 - [Transfer Chests](ModderGuide_TransferChests.md)
@@ -954,6 +955,71 @@ TsCoreLoopMusic = Example.Mod_CaveMusic
 ```
 
 Use an existing music audio cue. After it ends, T's Core requests the same cue again. Optional syntax: `AudioCue [MusicIgnoredInRain]`, where the final value may be `true` or `false` (omitted = false). E.g. `TsCoreLoopMusic = Example.Mod_CaveMusic true` returns to standard music selection if it is raining at this location. Events, minigames, day-end and StopMusic warp transitions retain priority. Leaving the map releases the loop; invalid/unavailable cues fall back to normal music.
+
+## TsCoreDynamicMusic
+
+Map property (v2.2.2):
+
+```text
+TsCoreDynamicMusic = true
+```
+
+Allows location-specific background music to change while the player remains in the same location. This is a **map-level property**, not a tile property. Set it to `true` or `T` (case-insensitive); omit it or use `false` to keep normal behavior.
+
+### Music selection and behavior
+
+- When the player enters a configured map, T's Core remembers the game's selected track without changing the normal arrival music handling. It also initializes this state at the start of the day.
+- Whenever in-game time changes, T's Core reevaluates the game's location-specific music selection. This includes the vanilla `Data/Locations` fields `Music` (ordered tracks with Game State Query conditions), `MusicDefault`, weather/season exclusions, and the legacy `Music` map property when applicable.
+- A different track or music context is applied only when the selection changes. This does not restart an unchanged track when it ends naturally, or force continuous playback.
+- If no location-specific music is selected and it is raining at the location, the normal `rain` cue is used. If there is no selection otherwise, T's Core releases its previous matching music request and returns control to the normal music system.
+- Only the `Default` and `SubLocation` music contexts are managed. Music in other contexts is left to the game.
+
+### Content Patcher example
+
+Add the following two patches to your Content Pack's `Changes` array. Replace the map asset name, location ID, and music cue IDs with those of your mod. The location and music cues must already exist.
+
+```json
+[
+  {
+    "Action": "EditMap",
+    "Target": "Maps/Example.Mod_CustomLocation",
+    "MapProperties": {
+      "TsCoreDynamicMusic": "true"
+    }
+  },
+  {
+    "Action": "EditData",
+    "Target": "Data/Locations",
+    "Fields": {
+      "Example.Mod_CustomLocation": {
+        "Music": [
+          {
+            "Id": "Evening",
+            "Track": "Example.Mod_EveningMusic",
+            "Condition": "TIME 1800 2600"
+          }
+        ],
+        "MusicDefault": "Example.Mod_DayMusic",
+        "MusicContext": "Default",
+        "MusicIgnoredInRain": true
+      }
+    }
+  }
+]
+```
+
+The first patch enables dynamic music on the map; the second configures normal Stardew Valley location music. In this example, the evening track is selected when the `TIME 1800 2600` condition is true, and the day track is the default when no condition matches. With `MusicIgnoredInRain` enabled, the location-specific music is ignored in rain.
+
+`TsCoreDynamicMusic` itself does not contain track names or conditions. Define them in the game's normal music data.
+
+### Interaction with other music features
+
+- Events, minigames, the Mini-Jukebox, day-end processing, warp transitions (including `StopMusic`), and other protected music contexts retain priority. A pending reevaluation is retried when those controls no longer block it.
+- An unrelated `SubLocation` music request is not overwritten.
+- Do not combine this feature with a non-empty `TsCoreLoopMusic` on the same map if you want dynamic selection: the loop property takes priority, including when its rain option is enabled. Use `TsCoreLoopMusic` for continuously repeating a fixed cue, or `TsCoreDynamicMusic` for condition-based switching.
+- `TsCoreSecretWoodsMusic`, when active, still uses the Woods music definition rather than the location's own music definition.
+
+Content Packs using this property should require T's Core v2.2.2 or later (`"MinimumVersion": "2.2.2"` in the T's Core dependency).
 
 ## TsCoreNoFurniture
 

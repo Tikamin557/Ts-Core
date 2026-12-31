@@ -73,6 +73,8 @@ end TsCoreWarp Farmhouse MyRoomEntrance Left
 
 v2.1.8の `StopMusic` は末尾に指定可能ですが、イベント終了Warpは従来から専用BGM停止処理を使用するため、指定する必要はありません。
 
+v2.2.0以降、祭りの入場制限で移動先へ入れない場合にもWarp用の暗転を解除します。移動先で新しいイベントが開始された場合は、そのイベントへ画面とプレイヤーの制御を引き継ぎます。詳細は [祭りの入場制限と移動先イベント](ModderGuide_WarpServices.md#warp-festival-and-arrival-events) を参照してください。
+
 <a id="tscore-event-zoom"></a>
 
 ## TsCoreEventZoom（v2.1.6）

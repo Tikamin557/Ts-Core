@@ -190,7 +190,17 @@ namespace Ts_Core.Patches.BigCraftableRelated
                     AccessTools.TypeByName(
                         "UltraSmooth.Optimizers.WorldRenderOptimizer");
 
-                if (ultraSmoothType == null)
+                // Only legacy Ultra Smooth replaces the vanilla object draw loop.
+                // Newer versions still need the vanilla culling patch.
+                if (ultraSmoothType == null
+                    || AccessTools.Method(
+                        ultraSmoothType,
+                        "DrawObjectsOptimized",
+                        new[]
+                        {
+                            typeof(GameLocation),
+                            typeof(SpriteBatch)
+                        }) == null)
                 {
                     Monitor?.Log(
                         "Could not patch GameLocation.draw "
